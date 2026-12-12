@@ -11,14 +11,16 @@ export interface ChatMessage {
 
 export type LlmErrorKind = 'quota' | 'auth' | 'rate_limit' | 'bad_request' | 'upstream' | 'timeout' | 'network';
 
+// 注意：本地服务用 Node 自带的类型剥离运行，不支持构造函数参数属性写法
 export class LlmError extends Error {
-  constructor(
-    readonly kind: LlmErrorKind,
-    message: string,
-    readonly status?: number,
-  ) {
+  readonly kind: LlmErrorKind;
+  readonly status: number | undefined;
+
+  constructor(kind: LlmErrorKind, message: string, status?: number) {
     super(message);
     this.name = 'LlmError';
+    this.kind = kind;
+    this.status = status;
   }
 }
 
@@ -108,6 +110,8 @@ export async function streamChat(
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let text = '';
   let finish: StreamChatResult['finish'] = 'stop';
+  // 模型通常在最后一个数据块里才报告真实用量；在那之前用估算值判断预算
+  let reportedTokens = 0;
   let outputTokens = 0;
   let firstTokenMs = 0;
   let cutting = false;
@@ -163,7 +167,7 @@ export async function streamChat(
         } catch {
           continue;
         }
-        if (typeof chunk.usage?.completion_tokens === 'number') outputTokens = chunk.usage.completion_tokens;
+        if (typeof chunk.usage?.completion_tokens === 'number') reportedTokens = chunk.usage.completion_tokens;
         const choice = chunk.choices?.[0];
         const delta = choice?.delta?.content;
         if (typeof delta === 'string' && delta.length > 0) {
@@ -173,7 +177,7 @@ export async function streamChat(
             armHardTimeout();
           }
           text += delta;
-          outputTokens ||= estimateTokens(text);
+          outputTokens = reportedTokens || estimateTokens(text);
           onDelta?.(delta);
           if (!cutting && stopWhen?.(text, outputTokens)) cutting = true;
           // 到预算后等到行尾再停；超过硬上限就不等了，直接断

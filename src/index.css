@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand-50: #f1faf3;
+  --color-brand-100: #dcf3e1;
+  --color-brand-200: #bce8c6;
+  --color-brand-300: #8dd6a0;
+  --color-brand-400: #59bd74;
+  --color-brand-500: #34a352;
+  --color-brand-600: #238341;
+  --color-brand-700: #1e6937;
+  --color-brand-800: #1b5330;
+  --color-brand-900: #17452a;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+}
+
 html,
 body,
 #root {
@@ -8,14 +24,56 @@ body,
 
 body {
   margin: 0;
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "PingFang SC",
-    "Microsoft YaHei",
-    sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
+  color: var(--color-neutral-900);
+  background: var(--color-neutral-50);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-brand-200);
+}
+
+/* 细一点的滚动条，别抢视觉 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-neutral-300) transparent;
+}
+
+@keyframes sprout-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.caret-blink::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -2px;
+  background: var(--color-brand-500);
+  animation: sprout-blink 1s step-end infinite;
+}
+
+@keyframes sprout-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--color-neutral-200) 25%, var(--color-neutral-100) 50%, var(--color-neutral-200) 75%);
+  background-size: 200% 100%;
+  animation: sprout-shimmer 1.6s linear infinite;
 }

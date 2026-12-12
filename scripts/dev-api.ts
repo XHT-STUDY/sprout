@@ -9,6 +9,8 @@ import { handleRequest, type Env } from '../server/router.ts';
 import '../server/routes/index.ts';
 
 const PORT = Number(process.env.API_PORT || 8787);
+// 可以用命令行参数指定读哪个配置文件，例如 `scripts/dev-api.ts .env.mock`
+const ENV_FILE = process.argv[2] ?? '.env.local';
 
 /** 只支持 KEY=VALUE 的最小实现，够本地开发用。 */
 async function loadDotenv(file: string): Promise<Env> {
@@ -34,7 +36,7 @@ async function loadDotenv(file: string): Promise<Env> {
   return result;
 }
 
-const dotenv = await loadDotenv('.env.local');
+const dotenv = await loadDotenv(ENV_FILE);
 // 系统环境变量优先于 .env.local
 const env: Env = { ...dotenv, ...process.env };
 

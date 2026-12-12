@@ -1,64 +1,46 @@
-import { useEffect, useRef, useState } from 'react';
-import { readSseStream } from '@/lib/sse';
+import { useEffect } from 'react';
+import { Shell } from '@/components/Shell';
+import { fetchHealth } from '@/lib/api';
+import { useSprout } from '@/lib/store/sprout';
 
-/** 阶段 1 的临时状态页：确认接口和流式链路可用。阶段 2 会替换成正式界面。 */
 export default function App() {
-  const [health, setHealth] = useState('检查中…');
-  const [runtime, setRuntime] = useState('-');
-  const [received, setReceived] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [status, setStatus] = useState('idle');
-  const abortRef = useRef<AbortController | null>(null);
+  const hydrate = useSprout((state) => state.hydrate);
+  const loaded = useSprout((state) => state.loaded);
 
   useEffect(() => {
-    fetch('/api/health')
-      .then(async (response) => ({ response, data: await response.json() }))
-      .then(({ data }) => setHealth(JSON.stringify(data)))
-      .catch((err: Error) => setHealth(`接口不可用：${err.message}`));
+    void hydrate();
+    fetchHealth()
+      .then((health) => useSprout.getState().setHealth(health))
+      .catch(() => useSprout.getState().setHealth(null));
+  }, [hydrate]);
+
+  useEffect(() => {
+    // 地址栏记住当前项目：刷新、复制链接都能回到同一个项目
+    const syncHash = () => {
+      const id = useSprout.getState().activeId;
+      const hash = id ? `#/p/${id}` : '';
+      if (window.location.hash !== hash) window.history.replaceState(null, '', `${window.location.pathname}${hash}`);
+    };
+    const unsubscribe = useSprout.subscribe((state, previous) => {
+      if (state.activeId !== previous.activeId) syncHash();
+    });
+    const onHashChange = () => {
+      const id = /#\/p\/([A-Za-z0-9-]+)/.exec(window.location.hash)?.[1] ?? null;
+      useSprout.getState().selectProject(id);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, []);
 
-  async function runStream(seconds: number) {
-    abortRef.current?.abort();
-    const abort = new AbortController();
-    abortRef.current = abort;
-    setReceived(0);
-    setElapsed(0);
-    setStatus('streaming');
-    const started = performance.now();
-    try {
-      const response = await fetch(`/api/stream-test?seconds=${seconds}`, { signal: abort.signal });
-      setRuntime(response.headers.get('x-runtime') ?? '-');
-      await readSseStream(response, (event) => {
-        if (event.event === 'done') return;
-        const payload = JSON.parse(event.data) as { i: number };
-        setReceived(payload.i);
-        setElapsed(Math.round((performance.now() - started) / 100) / 10);
-      });
-      setStatus('done');
-    } catch (err) {
-      setStatus(abort.signal.aborted ? 'aborted' : `error: ${(err as Error).message}`);
-    }
-  }
-
-  return (
-    <main className="mx-auto max-w-xl space-y-6 p-8">
-      <h1 className="text-2xl font-semibold">Sprout · 部署自检</h1>
-      <p className="font-mono text-sm">health: {health}</p>
-      <p className="font-mono text-sm">runtime: {runtime}</p>
-      <div className="flex gap-3">
-        <button className="rounded border px-3 py-1.5" onClick={() => void runStream(60)}>
-          开始 60 秒流式测试
-        </button>
-        <button className="rounded border px-3 py-1.5" onClick={() => void runStream(120)}>
-          开始 120 秒流式测试
-        </button>
-        <button className="rounded border px-3 py-1.5" onClick={() => abortRef.current?.abort()}>
-          停止
-        </button>
+  if (!loaded) {
+    return (
+      <div className="flex h-full items-center justify-center bg-neutral-50">
+        <p className="text-sm text-neutral-400">正在打开工作区…</p>
       </div>
-      <p className="font-mono text-sm" aria-live="polite">
-        status: {status} · received: {received} · elapsed: {elapsed}s
-      </p>
-    </main>
-  );
+    );
+  }
+  return <Shell />;
 }

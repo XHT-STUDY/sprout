@@ -1,4 +1,5 @@
 import type { Env } from './router.ts';
+import { DEFAULT_RATE_LIMITS, type RateLimits } from './limiter.ts';
 
 export interface Config {
   apiKey: string;
@@ -9,6 +10,7 @@ export interface Config {
   runBudgetMs: number;
   /** 随请求发给模型的额外参数（JSON），用来放各厂商自己的开关。 */
   extraBody: Record<string, unknown>;
+  rateLimits: RateLimits;
 }
 
 function positiveNumber(value: string | undefined, fallback: number): number {
@@ -38,5 +40,9 @@ export function getConfig(env: Env): Config {
     maxTokensPerRequest: positiveNumber(env.MAX_TOKENS_PER_REQUEST, 2500),
     runBudgetMs: positiveNumber(env.RUN_BUDGET_MS, 25000),
     extraBody: parseExtraBody(env.LLM_EXTRA_BODY),
+    rateLimits: {
+      short: positiveNumber(env.RATE_LIMIT_SHORT, DEFAULT_RATE_LIMITS.short),
+      long: positiveNumber(env.RATE_LIMIT_LONG, DEFAULT_RATE_LIMITS.long),
+    },
   };
 }
