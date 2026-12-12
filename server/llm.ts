@@ -250,5 +250,6 @@ export async function streamChat(
   }
   // 模型在那一行之后自然收尾了：把暂扣的内容补发出去
   if (heldAt !== -1 && finish !== 'budget') onDelta?.(text.slice(heldAt));
-  return { text, finish, outputTokens, model, firstTokenMs };
+  // 模型在最后报告了真实用量就用它：显示给用户的数、冒烟报告里的额度消耗都该是实数，不是估算
+  return { text, finish, outputTokens: reportedTokens || outputTokens, model, firstTokenMs };
 }

@@ -1,4 +1,7 @@
-import { z } from 'zod';
+// 这里的 schema 前端、服务端、云函数都在用。校验库按名字引入：整包引入的话，
+// 光它就有四十多万字节，按名字引入只带走用到的那几个，首屏和云函数都小得多。
+import { array, discriminatedUnion, enum as enumerate, literal, number, object, record, string } from 'zod';
+import type * as z from 'zod';
 
 /** 生成的应用固定由这三个文件组成。 */
 export const FILE_NAMES = ['index.html', 'style.css', 'main.js'] as const;
@@ -13,32 +16,32 @@ export const FILE_META: Record<FileName, { label: string; language: string }> = 
 export const MAX_REQUEST_LENGTH = 2000;
 export const MAX_FILE_CHARS = 60000;
 
-export const prdSchema = z.object({
-  name: z.string().max(60),
-  oneLiner: z.string().max(200),
-  audience: z.string().max(200),
-  features: z.array(z.string().max(80)).max(6),
-  views: z.array(z.string().max(80)).max(6),
-  entities: z.array(z.string().max(60)).max(6),
+export const prdSchema = object({
+  name: string().max(60),
+  oneLiner: string().max(200),
+  audience: string().max(200),
+  features: array(string().max(80)).max(6),
+  views: array(string().max(80)).max(6),
+  entities: array(string().max(60)).max(6),
 });
 export type Prd = z.infer<typeof prdSchema>;
 
-export const designSchema = z.object({
-  mood: z.string().max(80),
-  palette: z.array(z.object({ name: z.string().max(30), hex: z.string().regex(/^#[0-9a-fA-F]{6}$/), usage: z.string().max(60) })).min(3).max(6),
-  fontStack: z.string().max(120),
-  components: z.array(z.string().max(40)).max(8),
+export const designSchema = object({
+  mood: string().max(80),
+  palette: array(object({ name: string().max(30), hex: string().regex(/^#[0-9a-fA-F]{6}$/), usage: string().max(60) })).min(3).max(6),
+  fontStack: string().max(120),
+  components: array(string().max(40)).max(8),
 });
 export type Design = z.infer<typeof designSchema>;
 
-export const leadPlanSchema = z.object({
-  intent: z.enum(['create', 'modify', 'answer']),
-  title: z.string().max(40),
-  brief: z.string().max(200),
-  steps: z.array(z.enum(['pm', 'design', 'engineer'])).max(3),
+export const leadPlanSchema = object({
+  intent: enumerate(['create', 'modify', 'answer']),
+  title: string().max(40),
+  brief: string().max(200),
+  steps: array(enumerate(['pm', 'design', 'engineer'])).max(3),
   /** 追加修改时，需要改动的文件 */
-  files: z.array(z.enum(FILE_NAMES)).max(3).optional(),
-  answer: z.string().max(1500).optional(),
+  files: array(enumerate(FILE_NAMES)).max(3).optional(),
+  answer: string().max(1500).optional(),
 });
 export type LeadPlan = z.infer<typeof leadPlanSchema>;
 
@@ -47,31 +50,29 @@ export const STAGES = ['lead', 'pm', 'design', 'engineer'] as const;
 export type Stage = (typeof STAGES)[number];
 
 /** POST /api/run 的请求体。前端和服务端共用这一份校验。 */
-export const runRequestSchema = z
-  .object({
-    stage: z.enum(STAGES),
-    request: z.string().trim().min(1).max(MAX_REQUEST_LENGTH),
-    project: z.object({
-      title: z.string().max(120).optional(),
-      prd: prdSchema.optional(),
-      design: designSchema.optional(),
-      /** 本次运行里已经写好的文件 */
-      files: z.record(z.string().max(60), z.string().max(MAX_FILE_CHARS)),
-      /** 项目里已有的旧版本（追加修改时才有） */
-      previous: z.record(z.string().max(60), z.string().max(MAX_FILE_CHARS)).optional(),
-      /** 工程师阶段必填：这次要写的文件 */
-      target: z.enum(FILE_NAMES).optional(),
-      /** 续写时传入：这个文件已经写好的内容 */
-      prefix: z.string().max(MAX_FILE_CHARS).optional(),
-      errors: z.array(z.string().max(500)).max(10).optional(),
-      /** 补充说明：领队的简报、上次出错的原因等 */
-      note: z.string().max(600).optional(),
-    }),
-  })
-  .refine((body) => body.stage !== 'engineer' || Boolean(body.project.target), {
-    message: '工程师阶段必须指定要写的文件',
-    path: ['project', 'target'],
-  });
+export const runRequestSchema = object({
+  stage: enumerate(STAGES),
+  request: string().trim().min(1).max(MAX_REQUEST_LENGTH),
+  project: object({
+    title: string().max(120).optional(),
+    prd: prdSchema.optional(),
+    design: designSchema.optional(),
+    /** 本次运行里已经写好的文件 */
+    files: record(string().max(60), string().max(MAX_FILE_CHARS)),
+    /** 项目里已有的旧版本（追加修改时才有） */
+    previous: record(string().max(60), string().max(MAX_FILE_CHARS)).optional(),
+    /** 工程师阶段必填：这次要写的文件 */
+    target: enumerate(FILE_NAMES).optional(),
+    /** 续写时传入：这个文件已经写好的内容 */
+    prefix: string().max(MAX_FILE_CHARS).optional(),
+    errors: array(string().max(500)).max(10).optional(),
+    /** 补充说明：领队的简报、上次出错的原因等 */
+    note: string().max(600).optional(),
+  }),
+}).refine((body) => body.stage !== 'engineer' || Boolean(body.project.target), {
+  message: '工程师阶段必须指定要写的文件',
+  path: ['project', 'target'],
+});
 export type RunRequest = z.infer<typeof runRequestSchema>;
 
 export type RunFinish = 'stop' | 'budget' | 'length';
@@ -104,22 +105,22 @@ export function messageForError(code: string, fallback?: string): string {
 
 // ---- 预览运行时桥的消息 ----
 
-export const bridgeMessageSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('ready') }),
-  z.object({
-    type: z.literal('console'),
-    level: z.enum(['log', 'info', 'warn', 'error']),
-    args: z.array(z.string()),
+export const bridgeMessageSchema = discriminatedUnion('type', [
+  object({ type: literal('ready') }),
+  object({
+    type: literal('console'),
+    level: enumerate(['log', 'info', 'warn', 'error']),
+    args: array(string()),
   }),
-  z.object({
-    type: z.literal('error'),
-    message: z.string(),
-    source: z.string(),
-    line: z.number(),
-    col: z.number(),
+  object({
+    type: literal('error'),
+    message: string(),
+    source: string(),
+    line: number(),
+    col: number(),
   }),
-  z.object({ type: z.literal('stats'), interactive: z.number(), textLength: z.number().optional() }),
-  z.object({ type: z.literal('pick'), selector: z.string(), snippet: z.string(), text: z.string() }),
+  object({ type: literal('stats'), interactive: number(), textLength: number().optional() }),
+  object({ type: literal('pick'), selector: string(), snippet: string(), text: string() }),
 ]);
 export type BridgeMessage = z.infer<typeof bridgeMessageSchema>;
 

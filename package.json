@@ -12,7 +12,7 @@
     "dev:web": "vite",
     "dev:api": "node --watch --experimental-strip-types scripts/dev-api.ts",
     "dev:mock": "concurrently -k -n web,api,llm -c cyan,magenta,yellow \"vite\" \"node --watch --experimental-strip-types scripts/dev-api.ts .env.mock\" \"node --watch --experimental-strip-types scripts/mock-llm.ts\"",
-    "build": "vite build && node scripts/build-functions.mjs",
+    "build": "vite build && node --experimental-strip-types scripts/build-functions.ts",
     "preview": "vite preview",
     "deploy": "npm run build && edgeone makers deploy ./dist -n sprout --skip-ai-gateway-sync",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
