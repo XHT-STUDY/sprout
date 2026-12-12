@@ -36,31 +36,42 @@ export const leadPlanSchema = z.object({
   title: z.string().max(40),
   brief: z.string().max(200),
   steps: z.array(z.enum(['pm', 'design', 'engineer'])).max(3),
+  /** 追加修改时，需要改动的文件 */
+  files: z.array(z.enum(FILE_NAMES)).max(3).optional(),
   answer: z.string().max(1500).optional(),
 });
 export type LeadPlan = z.infer<typeof leadPlanSchema>;
 
-export const STAGES = ['engineer'] as const;
+/** 会发给模型的阶段。qa 由前端本地执行，不经过模型。 */
+export const STAGES = ['lead', 'pm', 'design', 'engineer'] as const;
 export type Stage = (typeof STAGES)[number];
 
 /** POST /api/run 的请求体。前端和服务端共用这一份校验。 */
-export const runRequestSchema = z.object({
-  stage: z.enum(STAGES),
-  request: z.string().trim().min(1).max(MAX_REQUEST_LENGTH),
-  project: z.object({
-    title: z.string().max(120).optional(),
-    prd: prdSchema.optional(),
-    design: designSchema.optional(),
-    /** 本次运行里已经写好的文件 */
-    files: z.record(z.string().max(60), z.string().max(MAX_FILE_CHARS)),
-    /** 项目里已有的旧版本（追加修改时才有） */
-    previous: z.record(z.string().max(60), z.string().max(MAX_FILE_CHARS)).optional(),
-    target: z.enum(FILE_NAMES),
-    /** 续写时传入：这个文件已经写好的内容 */
-    prefix: z.string().max(MAX_FILE_CHARS).optional(),
-    errors: z.array(z.string().max(500)).max(10).optional(),
-  }),
-});
+export const runRequestSchema = z
+  .object({
+    stage: z.enum(STAGES),
+    request: z.string().trim().min(1).max(MAX_REQUEST_LENGTH),
+    project: z.object({
+      title: z.string().max(120).optional(),
+      prd: prdSchema.optional(),
+      design: designSchema.optional(),
+      /** 本次运行里已经写好的文件 */
+      files: z.record(z.string().max(60), z.string().max(MAX_FILE_CHARS)),
+      /** 项目里已有的旧版本（追加修改时才有） */
+      previous: z.record(z.string().max(60), z.string().max(MAX_FILE_CHARS)).optional(),
+      /** 工程师阶段必填：这次要写的文件 */
+      target: z.enum(FILE_NAMES).optional(),
+      /** 续写时传入：这个文件已经写好的内容 */
+      prefix: z.string().max(MAX_FILE_CHARS).optional(),
+      errors: z.array(z.string().max(500)).max(10).optional(),
+      /** 补充说明：领队的简报、上次出错的原因等 */
+      note: z.string().max(600).optional(),
+    }),
+  })
+  .refine((body) => body.stage !== 'engineer' || Boolean(body.project.target), {
+    message: '工程师阶段必须指定要写的文件',
+    path: ['project', 'target'],
+  });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 
 export type RunFinish = 'stop' | 'budget' | 'length';
@@ -80,6 +91,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   model_error: '模型服务暂时不可用，请稍后重试',
   not_configured: '站点还没有配置模型密钥',
   bad_request: '这条请求不太合适，换个说法试试',
+  bad_output: '模型这次给出的内容不完整，请重试',
   empty_output: '模型没有返回内容，请重试',
   stream_ended: '连接中断了，请重试',
   network_error: '网络连接中断了，请重试',
@@ -117,6 +129,27 @@ export type ParentMessage = { type: 'pickMode'; on: boolean };
 
 export type StepStatus = 'pending' | 'running' | 'done' | 'skipped' | 'error';
 
+export interface QaCheck {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface QaReport {
+  passed: boolean;
+  checks: QaCheck[];
+  interactive: number;
+}
+
+/** 各个阶段做完后留下的产物，跟着步骤一起保存 */
+export interface StepArtifacts {
+  lead?: LeadPlan;
+  prd?: Prd;
+  design?: Design;
+  qa?: QaReport;
+}
+
 export interface StepState {
   stage: Stage | 'qa';
   label: string;
@@ -124,6 +157,11 @@ export interface StepState {
   target?: FileName;
   /** 流式生成中的草稿，停止后用来续跑 */
   draft?: string;
+  /** 这一步额外交代给模型的话：领队的简报、审查发现的问题 */
+  note?: string;
+  /** 是审查后追加的修复步骤 */
+  repair?: boolean;
+  artifact?: StepArtifacts;
   startedAt?: number;
   endedAt?: number;
   error?: string;
@@ -144,6 +182,8 @@ export interface RunRecord {
   outputTokens: number;
   /** 这次运行开始前的文件。追加修改时作为「现有版本」交给工程师。 */
   baseFiles?: Record<string, string>;
+  /** 这次运行存下来的版本；只是回答问题的运行没有 */
+  versionId?: string;
 }
 
 export interface Version {

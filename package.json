@@ -11,7 +11,7 @@
     "dev": "concurrently -k -n web,api -c cyan,magenta \"vite\" \"node --watch --experimental-strip-types scripts/dev-api.ts\"",
     "dev:web": "vite",
     "dev:api": "node --watch --experimental-strip-types scripts/dev-api.ts",
-    "dev:mock": "concurrently -k -n web,api,llm -c cyan,magenta,yellow \"vite\" \"node --watch --experimental-strip-types scripts/dev-api.ts .env.mock\" \"node --experimental-strip-types scripts/mock-llm.ts\"",
+    "dev:mock": "concurrently -k -n web,api,llm -c cyan,magenta,yellow \"vite\" \"node --watch --experimental-strip-types scripts/dev-api.ts .env.mock\" \"node --watch --experimental-strip-types scripts/mock-llm.ts\"",
     "build": "vite build && node scripts/build-functions.mjs",
     "preview": "vite preview",
     "deploy": "npm run build && edgeone makers deploy ./dist -n sprout --skip-ai-gateway-sync",

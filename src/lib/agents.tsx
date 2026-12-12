@@ -10,15 +10,52 @@ export interface AgentInfo {
   color: string;
   /** 浅色底 + 深色字，用于标签 */
   soft: string;
+  /** 产物卡片的描边和底色 */
+  card: string;
   icon: LucideIcon;
 }
 
 export const AGENTS: Record<RoleId, AgentInfo> = {
-  lead: { name: '领队', title: '拆需求、派活', color: 'bg-amber-500', soft: 'bg-amber-50 text-amber-700', icon: Compass },
-  pm: { name: '产品经理', title: '写需求卡', color: 'bg-violet-500', soft: 'bg-violet-50 text-violet-700', icon: FileText },
-  design: { name: '设计师', title: '出设计板', color: 'bg-pink-500', soft: 'bg-pink-50 text-pink-700', icon: Palette },
-  engineer: { name: '工程师', title: '写代码', color: 'bg-sky-500', soft: 'bg-sky-50 text-sky-700', icon: Code2 },
-  qa: { name: '审查员', title: '检查运行结果', color: 'bg-emerald-600', soft: 'bg-emerald-50 text-emerald-700', icon: ShieldCheck },
+  lead: {
+    name: '领队',
+    title: '拆需求、派活',
+    color: 'bg-amber-500',
+    soft: 'bg-amber-50 text-amber-700',
+    card: 'border-amber-200 bg-amber-50/60',
+    icon: Compass,
+  },
+  pm: {
+    name: '产品经理',
+    title: '写需求卡',
+    color: 'bg-violet-500',
+    soft: 'bg-violet-50 text-violet-700',
+    card: 'border-violet-200 bg-violet-50/60',
+    icon: FileText,
+  },
+  design: {
+    name: '设计师',
+    title: '出设计板',
+    color: 'bg-pink-500',
+    soft: 'bg-pink-50 text-pink-700',
+    card: 'border-pink-200 bg-pink-50/60',
+    icon: Palette,
+  },
+  engineer: {
+    name: '工程师',
+    title: '写代码',
+    color: 'bg-sky-500',
+    soft: 'bg-sky-50 text-sky-700',
+    card: 'border-sky-200 bg-sky-50/60',
+    icon: Code2,
+  },
+  qa: {
+    name: '审查员',
+    title: '检查运行结果',
+    color: 'bg-emerald-600',
+    soft: 'bg-emerald-50 text-emerald-700',
+    card: 'border-emerald-200 bg-emerald-50/60',
+    icon: ShieldCheck,
+  },
 };
 
 export function roleForStage(stage: string): RoleId {

@@ -32,6 +32,9 @@ interface SproutState {
   appendRun: (projectId: string, run: RunRecord) => void;
   patchRun: (projectId: string, runId: string, patch: Partial<RunRecord>) => void;
   patchStep: (projectId: string, runId: string, index: number, patch: Partial<StepState>) => void;
+  /** 领队定好计划、审查追加修复时，整体替换这次运行的步骤 */
+  setRunSteps: (projectId: string, runId: string, steps: StepState[]) => void;
+  setArtifacts: (projectId: string, artifacts: Partial<Pick<Project, 'prd' | 'design'>>) => void;
   setFile: (projectId: string, name: FileName, content: string) => void;
   commitVersion: (projectId: string, version: Version) => void;
   restoreVersion: (projectId: string, versionId: string) => void;
@@ -140,6 +143,15 @@ export const useSprout = create<SproutState>((set, get) => {
             : run,
         ),
       })),
+
+    setRunSteps: (projectId, runId, steps) =>
+      mutate(projectId, (project) => ({
+        ...project,
+        runs: project.runs.map((run) => (run.id === runId ? { ...run, steps } : run)),
+      })),
+
+    setArtifacts: (projectId, artifacts) =>
+      mutate(projectId, (project) => ({ ...project, updatedAt: Date.now(), ...artifacts })),
 
     setFile: (projectId, name, content) =>
       mutate(projectId, (project) => ({ ...project, updatedAt: Date.now(), files: { ...project.files, [name]: content } })),

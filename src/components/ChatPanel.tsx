@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { AgentCard } from './AgentCard';
 import { Composer } from './Composer';
 import { Logo } from './Sidebar';
+import { RunTimeline } from './RunTimeline';
 import { EXAMPLE_PROMPTS } from '@/lib/protocol';
 import { startRun } from '@/lib/run';
 import { useSprout } from '@/lib/store/sprout';
@@ -37,10 +37,10 @@ export function ChatPanel() {
       >
         <div className="flex flex-col gap-4 px-4 py-5">
           {project.runs.length === 0 && <ProjectStart />}
-          {project.runs.map((run) => (
+          {project.runs.map((run, index) => (
             <div key={run.id} className="flex flex-col gap-3">
               <UserBubble text={run.userMessage} />
-              <AgentCard project={project} run={run} />
+              <RunTimeline project={project} run={run} latest={index === project.runs.length - 1} />
             </div>
           ))}
         </div>
@@ -94,9 +94,9 @@ function Welcome() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">一句话，长出一个应用</h1>
           <p className="text-sm leading-6 text-neutral-500">
-            写下你的想法，交给你的 AI 团队：工程师当场写代码，
+            写下你的想法，一支 AI 团队接着开工：领队拆需求，产品经理写需求卡，
             <br />
-            应用在右边直接跑起来，不满意接着改。
+            设计师出设计板，工程师写代码。应用在右边直接跑起来，不满意接着改。
           </p>
         </div>
         <PromptGrid />

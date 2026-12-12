@@ -285,21 +285,100 @@ const COMMENT: Record<string, string> = {
   'main.js': '// 已按要求修改\n',
 };
 
+const REPAIR_COMMENT: Record<string, string> = {
+  'index.html': '<!-- 已修复审查发现的问题 -->\n',
+  'style.css': '/* 已修复审查发现的问题 */\n',
+  'main.js': '// 已修复审查发现的问题\n',
+};
+
+/** 领队、产品经理、设计师的固定产出 */
+const PLANS = {
+  create: {
+    intent: 'create',
+    title: '番茄钟',
+    brief: '给想专注的人做一个番茄钟：25 分钟一轮倒计时，可以开始、暂停、重置，并记下今天完成了几个。',
+    steps: ['pm', 'design', 'engineer'],
+  },
+  answer: {
+    intent: 'answer',
+    title: '番茄钟',
+    brief: '用户想了解这个应用是做什么的。',
+    steps: [],
+    answer: '这是一个番茄钟：一轮专注 25 分钟，然后休息 5 分钟。点「开始」倒计时就开始走，「暂停」可以随时停住，「重置」回到一轮的开头。下面两块数字记着你今天完成了几个番茄、一共专注了多少分钟。',
+  },
+};
+
+function leadReply(request: string, hasApp: boolean): string {
+  if (/[？?]|吗|是什么|介绍一下/.test(request)) return JSON.stringify(PLANS.answer);
+  if (!hasApp) return JSON.stringify(PLANS.create);
+  const styling = /颜色|配色|样式|圆角|间距|字体/.test(request);
+  return JSON.stringify({
+    intent: 'modify',
+    title: '番茄钟',
+    brief: `在现有应用上修改：${request.replace(/\[.*?\]/g, '').trim().slice(0, 60)}`,
+    steps: ['engineer'],
+    files: styling ? ['style.css'] : ['index.html', 'main.js'],
+  });
+}
+
+const PRD = {
+  name: '番茄钟',
+  oneLiner: '一轮 25 分钟，把专注变成可以数得清的小块',
+  audience: '想用番茄工作法专注的人',
+  features: ['25 分钟专注倒计时，可以开始、暂停、重置', '专注和休息两种模式，一轮结束自动切换', '记录今天完成的番茄数和累计专注时长', '大号数字显示剩余时间，一眼看清'],
+  views: ['模式切换', '倒计时', '控制按钮', '今日统计'],
+  entities: ['剩余秒数', '当前模式', '已完成个数'],
+};
+
+const DESIGN = {
+  mood: '温暖、克制，像一张安静的桌面',
+  palette: [
+    { name: 'primary', hex: '#e2574c', usage: '主按钮、进行中的强调' },
+    { name: 'ink', hex: '#1f2933', usage: '标题和数字' },
+    { name: 'muted', hex: '#7b8794', usage: '说明文字' },
+    { name: 'bg', hex: '#f6f7f9', usage: '页面背景' },
+  ],
+  fontStack: '系统无衬线字体；倒计时用细字重大号数字，说明文字用常规字重',
+  components: ['模式切换', '倒计时数字', '主按钮', '次按钮', '统计卡片'],
+};
+
+/** 用户请求里带上这个词，这一轮里每个角色第一次都给出残缺的 JSON，用来演示「不合格就重要」 */
+const FLAKY_MARK = '[重试演示]';
+const flaked = new Set<string>();
+
+/** 用户请求里带上这个词，写出的 main.js 一加载就报错，用来演示「审查不过 → 修复」 */
+const BROKEN_MARK = '[坏脚本]';
+const BROKEN_SCRIPT = `// 这一行会让页面一加载就报错
+document.getElementById('does-not-exist').addEventListener('click', function () {});
+`;
+
 function detectTarget(text: string): string {
-  const match = /(?:现在请写|接着写) (index\.html|style\.css|main\.js)/.exec(text);
+  const match = /(?:现在请写|接着写|输出修改后的完整) (index\.html|style\.css|main\.js)/.exec(text);
   return match?.[1] ?? 'main.js';
 }
 
-/** 续写请求里带着已写内容的结尾，据此算出该从哪里接着写。 */
+/**
+ * 续写请求里带着已写内容的结尾，据此算出该从哪里接着写。
+ * 先在「完整文件」里原样找这段结尾；找不到（比如结尾只剩几个空格）再退而求其次，
+ * 按最后一个非空行去找。
+ */
 function resolveContinuation(prompt: string, full: string): string {
   const section = prompt.split('## 接着写')[1] ?? '';
-  const tail = /```\n([\s\S]*?)\n```/.exec(section)?.[1] ?? '';
-  let position = full.indexOf(tail);
-  if (position !== -1) return full.slice(position + tail.length).replace(/^\n/, '');
+  // 原样取出结尾：贪婪匹配到最后一组围栏，末尾的换行、缩进都保留（围栏后面还可能跟着补充说明）
+  const tail = /```\n([\s\S]*)\n```/.exec(section)?.[1] ?? '';
+  // 修改时文件开头多了一行注释，所以两种完整版本都试一遍
+  for (const candidate of [full, COMMENT[targetOf(prompt)] + full]) {
+    const position = candidate.indexOf(tail);
+    if (position !== -1) return candidate.slice(position + tail.length);
+  }
   const lastLine = tail.trimEnd().split('\n').at(-1) ?? '';
-  position = full.lastIndexOf(lastLine);
-  if (position !== -1) return full.slice(position + lastLine.length).replace(/^\n/, '');
+  const position = full.lastIndexOf(lastLine);
+  if (position !== -1) return full.slice(position + lastLine.length);
   return full;
+}
+
+function targetOf(prompt: string): string {
+  return /(?:现在请写|接着写|输出修改后的完整) (index\.html|style\.css|main\.js)/.exec(prompt)?.[1] ?? 'main.js';
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -319,14 +398,45 @@ const server = createServer(async (req, res) => {
   for await (const chunk of req) raw += chunk;
   const body = JSON.parse(raw) as { messages: { content: string }[]; model?: string };
   const prompt = body.messages.map((message) => message.content).join('\n');
-  const target = detectTarget(prompt);
-  const isContinuation = prompt.includes('## 接着写');
-  const isEdit = prompt.includes('这是项目里已有的版本');
+  const system = body.messages[0]?.content ?? '';
+  const request = (['## 用户说\n', '## 用户的需求\n', '## 用户需求\n'].map((key) => prompt.split(key)[1]).find(Boolean) ?? '')
+    .split('\n')[0];
 
-  let output = isContinuation ? resolveContinuation(prompt, CANNED[target]) : CANNED[target];
-  if (!isContinuation && isEdit) output = COMMENT[target] + output;
+  const role = system.includes('团队的领队')
+    ? 'lead'
+    : system.includes('团队的产品经理')
+      ? 'pm'
+      : system.includes('团队的设计师')
+        ? 'design'
+        : 'engineer';
 
-  console.log(`[mock-llm] ${body.model ?? '?'} → ${target}（${isContinuation ? '续写' : isEdit ? '修改' : '新写'}，${output.length} 字符）`);
+  let kind: string;
+  let output: string;
+  if (role === 'lead' || role === 'pm' || role === 'design') {
+    const good =
+      role === 'lead' ? leadReply(request, /已有 \d+ 个文件/.test(prompt)) : JSON.stringify(role === 'pm' ? PRD : DESIGN);
+    const key = `${role}:${request}`;
+    kind = role;
+    // 第一次给出残缺的 JSON，前端会带着原因重要一次
+    if (request.includes(FLAKY_MARK) && !flaked.has(key) && !prompt.includes('上一次的输出不合格')) {
+      flaked.add(key);
+      output = `${good.slice(0, Math.floor(good.length * 0.6))}`;
+    } else {
+      output = good;
+    }
+  } else {
+    const target = detectTarget(prompt);
+    const isContinuation = prompt.includes('## 接着写');
+    const isRepair = prompt.includes('审查员把应用实际跑了一遍');
+    const isEdit = prompt.includes('## 现有代码');
+    output = isContinuation ? resolveContinuation(prompt, CANNED[target]) : CANNED[target];
+    if (!isContinuation && isRepair) output = REPAIR_COMMENT[target] + output;
+    else if (!isContinuation && isEdit) output = COMMENT[target] + output;
+    if (request.includes(BROKEN_MARK) && target === 'main.js' && !isContinuation && !isRepair) output = BROKEN_SCRIPT + output;
+    kind = `${target}（${isContinuation ? '续写' : isRepair ? '修复' : isEdit ? '修改' : '新写'}）`;
+  }
+
+  console.log(`[mock-llm] ${body.model ?? '?'} → ${kind}（${output.length} 字符）`);
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',

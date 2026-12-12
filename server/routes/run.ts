@@ -1,7 +1,7 @@
 import { LlmError, streamChat } from '../llm.ts';
 import { getConfig } from '../config.ts';
 import { checkRateLimit } from '../limiter.ts';
-import { engineerMessages } from '../prompts.ts';
+import { buildMessages, tokenBudgetFor } from '../prompts.ts';
 import { error, route } from '../router.ts';
 import { runRequestSchema, type RunFinish } from '../../src/lib/protocol.ts';
 
@@ -66,8 +66,8 @@ route('POST', '/api/run', async ({ request, env, clientIp }) => {
   }
 
   const body = parsed.data;
-  const messages = engineerMessages(body);
-  const tokenBudget = config.maxTokensPerRequest;
+  const messages = buildMessages(body);
+  const tokenBudget = tokenBudgetFor(body.stage, config.maxTokensPerRequest);
   const started = performance.now();
 
   // 主模型额度用完后先冷却一会儿，后续请求直接走备用模型
