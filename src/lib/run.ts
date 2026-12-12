@@ -55,6 +55,7 @@ export function titleFrom(message: string): string {
 export async function startRun(userMessage: string): Promise<void> {
   const store = useSprout.getState();
   let project = store.activeProject();
+  if (project && isRunning(project.id)) return;
   if (!project) project = store.createProject(titleFrom(userMessage));
 
   const now = Date.now();
@@ -291,7 +292,7 @@ async function requestJsonStep<T>(
     patchStep({ draft: text });
     useSprout.getState().patchRun(projectId, run.id, { outputTokens: run.outputTokens + tokens });
 
-    if (result.finish === 'budget') {
+    if (result.finish !== 'stop') {
       issue = '输出太长，被截断了，请写得更精简';
       continue;
     }
@@ -356,9 +357,11 @@ function scheduleRepair(projectId: string, run: RunRecord, report: QaReport): vo
   if (failedRounds > MAX_REPAIRS) return;
 
   const failed = report.checks.filter((check) => !check.passed);
-  // 页面上没有可操作的元素，问题多半出在页面结构和脚本的配合上；第二轮还没好就三个文件一起改
+  // 每一项没过的检查都指出了问题多半在哪个文件，只让工程师改那几个；第二轮还没好就三个文件一起改
+  const suspects = new Set(failed.flatMap((check) => [...(check.files ?? []), ...(check.file ? [check.file] : [])]));
+  const named = FILE_NAMES.filter((name) => suspects.has(name));
   const targets: FileName[] =
-    failedRounds >= MAX_REPAIRS ? [...FILE_NAMES] : failed.some((check) => check.id === 'interactive') ? ['index.html', 'main.js'] : ['main.js'];
+    failedRounds >= MAX_REPAIRS ? [...FILE_NAMES] : named.length > 0 ? named : ['main.js'];
   const note = [
     `审查员把应用实际跑了一遍，发现 ${failed.length} 个问题：`,
     ...failed.map((check) => `- ${check.label}：${check.detail}`),
@@ -449,7 +452,7 @@ async function writeStep(
     rounds += 1;
     useSprout.getState().patchStep(projectId, run.id, index, { draft: text });
     // budget：到了预算在行边界停下，带着已有内容续写
-    if (result.finish !== 'budget' || rounds >= MAX_ROUNDS_PER_FILE) break;
+    if (result.finish === 'stop' || rounds >= MAX_ROUNDS_PER_FILE) break;
   }
 
   const cleaned = cleanModelOutput(text, target);

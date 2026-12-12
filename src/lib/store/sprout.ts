@@ -21,6 +21,8 @@ interface SproutState {
   runtime: RuntimeLog;
   /** 改变它会强制预览重新挂载 */
   mountKey: number;
+  /** 输入框里的草稿。放在这里，是为了让「点选元素」这类功能也能往输入框里填话 */
+  composerDraft: string;
 
   activeProject: () => Project | undefined;
   hydrate: () => Promise<void>;
@@ -42,6 +44,7 @@ interface SproutState {
   pushRuntimeError: (message: string) => void;
   pushRuntimeLog: (level: string, args: string[]) => void;
   remount: () => void;
+  setComposerDraft: (text: string) => void;
 }
 
 const MAX_LOGS = 200;
@@ -84,6 +87,7 @@ export const useSprout = create<SproutState>((set, get) => {
     health: null,
     runtime: emptyRuntime(),
     mountKey: 0,
+    composerDraft: '',
 
     activeProject: () => get().projects.find((project) => project.id === get().activeId),
 
@@ -168,7 +172,7 @@ export const useSprout = create<SproutState>((set, get) => {
     patchRuntime: (patch) => set((state) => ({ runtime: { ...state.runtime, ...patch } })),
 
     pushRuntimeError: (message) =>
-      set((state) => ({ runtime: { ...state.runtime, errors: [...state.runtime.errors, { message, at: Date.now() }] } })),
+      set((state) => ({ runtime: { ...state.runtime, errors: [...state.runtime.errors, { message, at: Date.now() }].slice(-MAX_LOGS) } })),
 
     pushRuntimeLog: (level, args) =>
       set((state) => ({
@@ -176,5 +180,7 @@ export const useSprout = create<SproutState>((set, get) => {
       })),
 
     remount: () => set((state) => ({ mountKey: state.mountKey + 1, runtime: emptyRuntime() })),
+
+    setComposerDraft: (text) => set({ composerDraft: text.slice(0, 2000) }),
   };
 });

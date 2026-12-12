@@ -99,7 +99,8 @@ route('POST', '/api/run', async ({ request, env, clientIp }) => {
               },
               stopWhen: (_text, tokens) => tokens >= tokenBudget || performance.now() - started > config.runBudgetMs * 0.6,
             });
-            const finish: RunFinish = result.finish === 'length' ? 'stop' : result.finish;
+            // 达到 max_tokens 说明内容被上限截断了，让前端带着已有内容续写
+            const finish: RunFinish = result.finish === 'length' ? 'budget' : result.finish;
             send('done', {
               finish,
               outputTokens: result.outputTokens,

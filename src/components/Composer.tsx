@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { startRun, stopRun } from '@/lib/run';
 import { useSprout } from '@/lib/store/sprout';
@@ -6,7 +6,9 @@ import { useSprout } from '@/lib/store/sprout';
 const MAX_HEIGHT = 144;
 
 export function Composer() {
-  const [value, setValue] = useState('');
+  // 草稿放在全局状态里：预览区的「点选元素」也能往这里填话
+  const value = useSprout((state) => state.composerDraft);
+  const setValue = useSprout((state) => state.setComposerDraft);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const project = useSprout((state) => (state.activeId ? state.projects.find((item) => item.id === state.activeId) : undefined));
   const running = useSprout(

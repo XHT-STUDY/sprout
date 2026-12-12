@@ -367,7 +367,7 @@ function resolveContinuation(prompt: string, full: string): string {
   // 原样取出结尾：贪婪匹配到最后一组围栏，末尾的换行、缩进都保留（围栏后面还可能跟着补充说明）
   const tail = /```\n([\s\S]*)\n```/.exec(section)?.[1] ?? '';
   // 修改时文件开头多了一行注释，所以两种完整版本都试一遍
-  for (const candidate of [full, COMMENT[targetOf(prompt)] + full]) {
+  for (const candidate of [full, COMMENT[targetOf(prompt)] + full, REPAIR_COMMENT[targetOf(prompt)] + full]) {
     const position = candidate.indexOf(tail);
     if (position !== -1) return candidate.slice(position + tail.length);
   }

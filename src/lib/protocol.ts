@@ -118,7 +118,7 @@ export const bridgeMessageSchema = z.discriminatedUnion('type', [
     line: z.number(),
     col: z.number(),
   }),
-  z.object({ type: z.literal('stats'), interactive: z.number() }),
+  z.object({ type: z.literal('stats'), interactive: z.number(), textLength: z.number().optional() }),
   z.object({ type: z.literal('pick'), selector: z.string(), snippet: z.string(), text: z.string() }),
 ]);
 export type BridgeMessage = z.infer<typeof bridgeMessageSchema>;
@@ -134,6 +134,10 @@ export interface QaCheck {
   label: string;
   passed: boolean;
   detail: string;
+  /** 这一项没过时，问题多半出在这个文件上。修复时据此决定让工程师改哪几个文件 */
+  file?: FileName;
+  /** 涉及多个文件时都列在这里 */
+  files?: FileName[];
 }
 
 export interface QaReport {

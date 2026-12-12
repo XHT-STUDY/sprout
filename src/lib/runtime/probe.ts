@@ -8,6 +8,8 @@ export interface ProbeResult {
   errors: string[];
   logs: string[];
   interactive: number;
+  /** 页面上能看到的文字有多少 */
+  textLength: number;
 }
 
 export interface ProbeOptions {
@@ -26,7 +28,7 @@ export function probeRuntime(files: Record<string, string>, options: ProbeOption
   const timeoutMs = options.timeoutMs ?? 6000;
 
   return new Promise((resolve) => {
-    const result: ProbeResult = { ready: false, errors: [], logs: [], interactive: 0 };
+    const result: ProbeResult = { ready: false, errors: [], logs: [], interactive: 0, textLength: 0 };
     const iframe = document.createElement('iframe');
     iframe.setAttribute('sandbox', SANDBOX);
     iframe.setAttribute('aria-hidden', 'true');
@@ -60,6 +62,7 @@ export function probeRuntime(files: Record<string, string>, options: ProbeOption
         result.errors.push(message.message);
       } else if (message.type === 'stats') {
         result.interactive = message.interactive;
+        result.textLength = message.textLength ?? 0;
       } else if (message.type === 'console') {
         if (result.logs.length < 100) result.logs.push(`[${message.level}] ${message.args.join(' ')}`);
       }

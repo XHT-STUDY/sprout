@@ -115,6 +115,8 @@ export async function streamChat(
   let outputTokens = 0;
   let firstTokenMs = 0;
   let cutting = false;
+  // 到预算时恰好停在一行末尾：先不断，看模型是就此收尾，还是接着往下写
+  let heldAt = -1;
 
   try {
     const response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -176,12 +178,28 @@ export async function streamChat(
             clearTimeout(firstTokenTimer);
             armHardTimeout();
           }
+          // 暂扣期间的内容先不往外发：模型接着写就丢掉，就此收尾就补发
+          const emit = heldAt === -1;
           text += delta;
           outputTokens = reportedTokens || estimateTokens(text);
-          onDelta?.(delta);
-          if (!cutting && stopWhen?.(text, outputTokens)) cutting = true;
-          // 到预算后等到行尾再停；超过硬上限就不等了，直接断
-          if (cutting && (text.endsWith('\n') || outputTokens > maxTokens * 1.2)) {
+          if (emit) onDelta?.(delta);
+
+          if (heldAt === -1) {
+            if (stopWhen?.(text, outputTokens)) {
+              if (text.endsWith('\n')) heldAt = text.length;
+              else cutting = true;
+            }
+            // 到了预算、正在等行尾：这一行一结束就停在这里，看模型是收尾还是接着写
+            if (cutting && text.endsWith('\n')) heldAt = text.length;
+          } else if (text.includes('\n', heldAt) || outputTokens > maxTokens * 1.2) {
+            // 模型接着往下写了：在刚才那一行的末尾断开
+            text = text.slice(0, heldAt);
+            finish = 'budget';
+            done = true;
+            break;
+          }
+          // 离预算太远就不等行尾了，直接断
+          if (cutting && heldAt === -1 && outputTokens > maxTokens * 1.2) {
             finish = 'budget';
             done = true;
             break;
@@ -214,5 +232,7 @@ export async function streamChat(
   }
 
   if (!text && finish === 'budget') finish = 'stop';
+  // 模型在那一行之后自然收尾了：把暂扣的内容补发出去
+  if (heldAt !== -1 && finish !== 'budget') onDelta?.(text.slice(heldAt));
   return { text, finish, outputTokens, model, firstTokenMs };
 }

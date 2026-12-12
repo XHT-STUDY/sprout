@@ -48,6 +48,14 @@ export const BRIDGE_SCRIPT = `(function () {
     }
     return parts.join(' > ');
   };
+  var snippetOf = function (el) {
+    var html = el.outerHTML;
+    // 短元素原样带上；太长的（比如一整块列表）只留开标签和一段文字
+    if (html.length <= 200) return html.slice(0, 600);
+    var open = html.slice(0, html.indexOf('>') + 1);
+    var text = (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+    return open + text + '\\u2026</' + el.tagName.toLowerCase() + '>';
+  };
   document.addEventListener('click', function (event) {
     if (!window.__sproutPick) return;
     var el = event.target;
@@ -56,7 +64,7 @@ export const BRIDGE_SCRIPT = `(function () {
     event.stopPropagation();
     send('pick', {
       selector: selectorFor(el),
-      snippet: el.outerHTML.slice(0, 600),
+      snippet: snippetOf(el),
       text: (el.textContent || '').trim().slice(0, 120)
     });
   }, true);
@@ -82,7 +90,11 @@ export const BRIDGE_SCRIPT = `(function () {
   }, true);
   var announce = function () {
     var count = document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [onclick]').length;
-    send('stats', { interactive: count });
+    send('stats', {
+      interactive: count,
+      // 页面上能看到的文字有多少，用来判断是不是一片空白
+      textLength: (document.body && document.body.innerText ? document.body.innerText : '').trim().length
+    });
     send('ready');
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', announce);
