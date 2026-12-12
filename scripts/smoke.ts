@@ -5,6 +5,8 @@
  *     npm run smoke -- --runs 1 --prompts 5
  *
  *   --env         读哪个配置文件（默认 .env.local；填 .env.mock 可以先用假模型试跑这个脚本）
+ *   --model       这一轮换成别的模型，用来比较不同模型的效果
+ *   --probe       不生成应用，只向主模型和备用模型各发一句很短的话，确认都调得通
  *   --runs        每个需求跑几遍（默认 1）
  *   --prompts     用前几个示例需求（默认 5）
  *   --max-tokens  这次测试最多花多少输出 token，到了就停（默认 150000）
@@ -180,11 +182,34 @@ function describe(attempt: Attempt): string {
   return lines.join('\n');
 }
 
-const config = getConfig(await loadEnv(ENV_FILE));
+const env = await loadEnv(ENV_FILE);
+if (arg('model', '')) env.LLM_MODEL = arg('model', '');
+const config = getConfig(env);
 if (!config.apiKey) {
   console.error(`没有在 ${ENV_FILE} 里找到 LLM_API_KEY。把密钥填进去，或者用 --env 指定别的配置文件。`);
   process.exit(2);
 }
+
+// 备用模型平时用不上，要到主模型额度用完的那一刻才顶上去，所以上线前单独试一次
+if (process.argv.includes('--probe')) {
+  let failed = false;
+  for (const model of [config.model, config.backupModel]) {
+    try {
+      const result = await streamChat(config, model, {
+        messages: [{ role: 'user', content: '只回复两个字：你好' }],
+        maxTokens: 200,
+      });
+      console.log(
+        `${model}：可用 · ${(result.firstTokenMs / 1000).toFixed(1)} 秒开口 · 输出 ${result.outputTokens} tokens · 回答「${result.text.trim().slice(0, 30)}」`,
+      );
+    } catch (err) {
+      console.log(`${model}：不可用 · ${err instanceof LlmError ? `${err.kind}：${err.message}` : String(err)}`);
+      failed = true;
+    }
+  }
+  process.exit(failed ? 1 : 0);
+}
+
 console.log(`模型 ${config.model}（备用 ${config.backupModel}）· 单次输出预算 ${config.maxTokensPerRequest} tokens · 配置来自 ${ENV_FILE}`);
 console.log(`${RUNS} 遍 × 前 ${PROMPT_COUNT} 个需求 · 最多花 ${MAX_TOKENS} 个输出 token\n`);
 

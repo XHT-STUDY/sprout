@@ -33,7 +33,7 @@ export interface StreamChatOptions {
   stopWhen?: (text: string, outputTokens: number) => boolean;
   /** 等第一个 token 的最长时间，超过就按超时处理。 */
   firstTokenTimeoutMs?: number;
-  /** 整次请求的硬上限，超过就把已有内容当作一段返回。 */
+  /** 整次请求的硬上限，从发起请求算起；超过就把已有内容当作一段返回。 */
   hardTimeoutMs?: number;
   temperature?: number;
 }
@@ -102,16 +102,19 @@ export async function streamChat(
     timedOut = true;
     controller.abort();
   };
-  // 首个 token 有独立超时；收到后撤掉，换成整次请求的硬上限
+  // 首个 token 有独立超时
   let firstTokenTimer: ReturnType<typeof setTimeout> | undefined;
   let hardTimer: ReturnType<typeof setTimeout> | undefined;
   const armFirstTokenTimeout = () => {
     firstTokenTimer = setTimeout(giveUp, options.firstTokenTimeoutMs ?? 20000);
   };
+  // 整次请求的上限从发起时就开始计：平台对单次请求有硬性的时长上限，
+  // 首字等得久，留给后面写的就少，不能等首字到了才开始算
   const armHardTimeout = () => {
     hardTimer = setTimeout(giveUp, options.hardTimeoutMs ?? 90000);
   };
   armFirstTokenTimeout();
+  armHardTimeout();
 
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let text = '';
@@ -184,7 +187,6 @@ export async function streamChat(
           if (!firstTokenMs) {
             firstTokenMs = performance.now() - started;
             clearTimeout(firstTokenTimer);
-            armHardTimeout();
           }
           // 暂扣期间的内容先不往外发：模型接着写就丢掉，就此收尾就补发
           const emit = heldAt === -1;

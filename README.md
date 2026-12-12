@@ -57,7 +57,9 @@ npm run dev:mock                # 用本地的假模型，不连外网、不花�
 
 端到端测试需要先下载一次浏览器：`npx playwright install chromium`。
 
-`npm run smoke -- --runs 2 --prompts 5` 表示每个需求跑两遍。它会花真实的额度，默认最多花 15 万个输出 token，到了就停。
+`npm run smoke -- --runs 2 --prompts 5` 表示每个需求跑两遍。它会花真实的额度，默认最多花 15 万个输出 token，到了就停。`--model 模型名` 可以临时换一个模型来比较。
+
+上线前先跑一次 `npm run smoke -- --probe`：向主模型和备用模型各发一句很短的话，确认都调得通。备用模型平时用不上，要到主模型额度用完时才顶上去。
 
 ## 它是怎么工作的
 

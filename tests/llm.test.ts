@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../server/config.ts';
-import { classifyError, estimateTokens, streamChat, type ChatMessage } from '../server/llm.ts';
+import { classifyError, estimateTokens, streamChat, type ChatMessage, type StreamChatResult } from '../server/llm.ts';
 import { sse, stalling } from './helpers/upstream.ts';
 
 const config: Config = {
@@ -23,6 +23,7 @@ function stubFetch(response: Response) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -98,6 +99,35 @@ describe('等不下去的时候', () => {
   it('等不到第一个字就按超时处理', async () => {
     stalling('', 400);
     await expect(streamChat(config, 'mock', { ...budget, messages, firstTokenTimeoutMs: 40 })).rejects.toMatchObject({ kind: 'timeout' });
+  });
+
+  it('整次请求的上限从发起时算起：首字等得再久，也不会超出平台给的时长', async () => {
+    vi.useFakeTimers();
+    // 一个由测试控制的数据流：想让它什么时候吐内容都行，请求中止时跟着断开
+    let source: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const encoder = new TextEncoder();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            source = controller;
+          },
+        });
+        init.signal?.addEventListener('abort', () => source?.error(new DOMException('Aborted', 'AbortError')), { once: true });
+        return new Response(stream, { status: 200 });
+      }),
+    );
+    let outcome: StreamChatResult | undefined;
+    void streamChat(config, 'mock', { ...budget, messages, firstTokenTimeoutMs: 1000, hardTimeoutMs: 200 }).then((result) => {
+      outcome = result;
+    });
+
+    await vi.advanceTimersByTimeAsync(150);
+    // 第 150 毫秒模型才开口，然后卡住。从发起算起已经 210 毫秒，超过了 200 毫秒的上限
+    source?.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'late' } }] })}\n\n`));
+    await vi.advanceTimersByTimeAsync(60);
+    expect(outcome).toMatchObject({ finish: 'budget', text: 'late' });
   });
 });
 
