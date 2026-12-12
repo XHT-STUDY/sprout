@@ -1,0 +1,214 @@
+/**
+ * 极简的 OpenAI 兼容流式客户端。只用「流式文本」这一项能力，
+ * 所以千问、GLM、DeepSeek 这类提供 OpenAI 兼容接口的模型都能直接接。
+ */
+import type { Config } from './config.ts';
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export type LlmErrorKind = 'quota' | 'auth' | 'rate_limit' | 'bad_request' | 'upstream' | 'timeout' | 'network';
+
+export class LlmError extends Error {
+  constructor(
+    readonly kind: LlmErrorKind,
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'LlmError';
+  }
+}
+
+export interface StreamChatOptions {
+  messages: ChatMessage[];
+  maxTokens: number;
+  onDelta?: (text: string) => void;
+  signal?: AbortSignal;
+  /** 每收到一段增量调用一次；返回 true 表示在下一个换行处停下。 */
+  stopWhen?: (text: string, outputTokens: number) => boolean;
+  /** 等第一个 token 的最长时间，超过就按超时处理。 */
+  firstTokenTimeoutMs?: number;
+  /** 整次请求的硬上限，超过就把已有内容当作一段返回。 */
+  hardTimeoutMs?: number;
+  temperature?: number;
+}
+
+export interface StreamChatResult {
+  text: string;
+  /** stop：模型自然结束；budget：到了预算，在行边界停下；length：达到 max_tokens。 */
+  finish: 'stop' | 'budget' | 'length';
+  outputTokens: number;
+  model: string;
+  firstTokenMs: number;
+}
+
+/** 粗略估算 token 数：ASCII 约 3.5 个字符一个 token，中文约 0.8 个一个。 */
+export function estimateTokens(text: string): number {
+  let ascii = 0;
+  let wide = 0;
+  for (const char of text) {
+    if (char.codePointAt(0)! > 0x7f) wide += 1;
+    else ascii += 1;
+  }
+  return Math.ceil(ascii / 3.5 + wide * 0.8);
+}
+
+const QUOTA_WORDS = /freetier|allocationquota|arrearage|quota|balance|额度|欠费|余量|insufficient/i;
+
+export function classifyError(status: number, body: string): LlmErrorKind {
+  if (QUOTA_WORDS.test(body)) return 'quota';
+  if (status === 429) return 'rate_limit';
+  if (status === 401 || status === 403) return 'auth';
+  if (status === 400 || status === 404 || status === 422) return 'bad_request';
+  return 'upstream';
+}
+
+interface StreamChunk {
+  choices?: {
+    delta?: { content?: string | null };
+    finish_reason?: string | null;
+  }[];
+  usage?: { completion_tokens?: number };
+}
+
+function isAbort(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
+}
+
+/**
+ * 发起一次流式请求，边收边通过 onDelta 吐出增量，结束后返回完整文本。
+ *
+ * stopWhen 返回 true 后不会立刻断开，而是等到下一个换行才停，
+ * 这样小步请求的截断点总是落在完整的行上，续写时不会有半行。
+ */
+export async function streamChat(
+  config: Config,
+  model: string,
+  options: StreamChatOptions,
+): Promise<StreamChatResult> {
+  const { messages, maxTokens, onDelta, stopWhen } = options;
+  const started = performance.now();
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  options.signal?.addEventListener('abort', onAbort, { once: true });
+  // 首个 token 有独立超时；收到后撤掉，换成整次请求的硬上限
+  let firstTokenTimer: ReturnType<typeof setTimeout> | undefined;
+  let hardTimer: ReturnType<typeof setTimeout> | undefined;
+  const armFirstTokenTimeout = () => {
+    firstTokenTimer = setTimeout(onAbort, options.firstTokenTimeoutMs ?? 20000);
+  };
+  const armHardTimeout = () => {
+    hardTimer = setTimeout(onAbort, options.hardTimeoutMs ?? 90000);
+  };
+  armFirstTokenTimeout();
+
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let text = '';
+  let finish: StreamChatResult['finish'] = 'stop';
+  let outputTokens = 0;
+  let firstTokenMs = 0;
+  let cutting = false;
+
+  try {
+    const response = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: true,
+        stream_options: { include_usage: true },
+        max_tokens: maxTokens,
+        temperature: options.temperature ?? 0.5,
+        ...config.extraBody,
+      }),
+    });
+
+    if (!response.ok) {
+      const body = (await response.text().catch(() => '')).slice(0, 600);
+      throw new LlmError(classifyError(response.status, body), `模型接口返回 ${response.status}：${body}`, response.status);
+    }
+    if (!response.body) throw new LlmError('upstream', '模型接口没有返回内容');
+
+    reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let done = false;
+
+    while (!done) {
+      const { value, done: streamEnded } = await reader.read();
+      if (streamEnded) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const payload = trimmed.slice(5).trim();
+        if (payload === '[DONE]') {
+          done = true;
+          break;
+        }
+        let chunk: StreamChunk;
+        try {
+          chunk = JSON.parse(payload) as StreamChunk;
+        } catch {
+          continue;
+        }
+        if (typeof chunk.usage?.completion_tokens === 'number') outputTokens = chunk.usage.completion_tokens;
+        const choice = chunk.choices?.[0];
+        const delta = choice?.delta?.content;
+        if (typeof delta === 'string' && delta.length > 0) {
+          if (!firstTokenMs) {
+            firstTokenMs = performance.now() - started;
+            clearTimeout(firstTokenTimer);
+            armHardTimeout();
+          }
+          text += delta;
+          outputTokens ||= estimateTokens(text);
+          onDelta?.(delta);
+          if (!cutting && stopWhen?.(text, outputTokens)) cutting = true;
+          // 到预算后等到行尾再停；超过硬上限就不等了，直接断
+          if (cutting && (text.endsWith('\n') || outputTokens > maxTokens * 1.2)) {
+            finish = 'budget';
+            done = true;
+            break;
+          }
+        }
+        if (choice?.finish_reason) finish = choice.finish_reason === 'length' ? 'length' : 'stop';
+      }
+      if (finish === 'budget') controller.abort();
+    }
+  } catch (err) {
+    if (finish === 'budget') {
+      // 预算截断是我们主动断开的，不算错误
+    } else if (isAbort(err) || options.signal?.aborted) {
+      if (options.signal?.aborted) throw err;
+      if (text.length > 0) {
+        finish = 'budget';
+      } else {
+        throw new LlmError('timeout', '模型响应超时，没有在限定时间内返回内容');
+      }
+    } else if (err instanceof LlmError) {
+      throw err;
+    } else {
+      throw new LlmError('network', `连不上模型接口：${(err as Error).message}`);
+    }
+  } finally {
+    clearTimeout(firstTokenTimer);
+    clearTimeout(hardTimer);
+    options.signal?.removeEventListener('abort', onAbort);
+    await reader?.cancel().catch(() => undefined);
+  }
+
+  if (!text && finish === 'budget') finish = 'stop';
+  return { text, finish, outputTokens, model, firstTokenMs };
+}

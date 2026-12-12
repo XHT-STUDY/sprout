@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.edgeone/
+
+# 密钥只放在本地，不进仓库
+.env
+.env.*
+!.env.example
+
+# 测试产物
+test-results/
+playwright-report/
+blobReport/
+coverage/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.local
+*.log
