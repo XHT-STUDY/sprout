@@ -36,6 +36,30 @@ function stubFetch(response: Response) {
   vi.stubGlobal('fetch', vi.fn(async () => response));
 }
 
+/** 一个会卡住的流：先吐出一段，然后迟迟不给下一段。会响应中止信号，和真实的请求一样。 */
+function stalling(first: string, delayMs: number): void {
+  const encoder = new TextEncoder();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const signal = init.signal as AbortSignal;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          if (first) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: first } }] })}\n\n`));
+          }
+          signal.addEventListener('abort', () => controller.error(new DOMException('Aborted', 'AbortError')), { once: true });
+          setTimeout(() => {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: '迟到的' } }] })}\n\n`));
+            controller.close();
+          }, delayMs);
+        },
+      });
+      return new Response(stream, { status: 200 });
+    }),
+  );
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -89,6 +113,20 @@ describe('小步请求的截断', () => {
     const result = await streamChat(config, 'mock', { ...budget, messages });
     expect(result.finish).toBe('stop');
     expect(result.text).toBe('');
+  });
+});
+
+describe('等不下去的时候', () => {
+  it('写到一半模型卡住了：手上已有的内容算一段，让前端续写，而不是报错', async () => {
+    stalling('already written', 400);
+    const result = await streamChat(config, 'mock', { ...budget, messages, hardTimeoutMs: 40 });
+    expect(result.finish).toBe('budget');
+    expect(result.text).toBe('already written');
+  });
+
+  it('等不到第一个字就按超时处理', async () => {
+    stalling('', 400);
+    await expect(streamChat(config, 'mock', { ...budget, messages, firstTokenTimeoutMs: 40 })).rejects.toMatchObject({ kind: 'timeout' });
   });
 });
 

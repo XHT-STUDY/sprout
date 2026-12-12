@@ -96,14 +96,20 @@ export async function streamChat(
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   options.signal?.addEventListener('abort', onAbort, { once: true });
+  // 是我们自己等不下去了（首字超时，或者整次到了上限），不是对方断开
+  let timedOut = false;
+  const giveUp = () => {
+    timedOut = true;
+    controller.abort();
+  };
   // 首个 token 有独立超时；收到后撤掉，换成整次请求的硬上限
   let firstTokenTimer: ReturnType<typeof setTimeout> | undefined;
   let hardTimer: ReturnType<typeof setTimeout> | undefined;
   const armFirstTokenTimeout = () => {
-    firstTokenTimer = setTimeout(onAbort, options.firstTokenTimeoutMs ?? 20000);
+    firstTokenTimer = setTimeout(giveUp, options.firstTokenTimeoutMs ?? 20000);
   };
   const armHardTimeout = () => {
-    hardTimer = setTimeout(onAbort, options.hardTimeoutMs ?? 90000);
+    hardTimer = setTimeout(giveUp, options.hardTimeoutMs ?? 90000);
   };
   armFirstTokenTimeout();
 
@@ -151,6 +157,8 @@ export async function streamChat(
     while (!done) {
       const { value, done: streamEnded } = await reader.read();
       if (streamEnded) break;
+      // 已经主动断开（到了上限）：手上有的内容照常返回，不再往下读
+      if (controller.signal.aborted) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop() ?? '';
@@ -232,6 +240,14 @@ export async function streamChat(
   }
 
   if (!text && finish === 'budget') finish = 'stop';
+  // 等到上限自己断开的：已经写出来的内容算一段，让前端带着它续写；一个字都没有就按超时处理
+  if (timedOut) {
+    if (text) {
+      if (finish === 'stop') finish = 'budget';
+    } else {
+      throw new LlmError('timeout', '模型响应超时，没有在限定时间内返回内容');
+    }
+  }
   // 模型在那一行之后自然收尾了：把暂扣的内容补发出去
   if (heldAt !== -1 && finish !== 'budget') onDelta?.(text.slice(heldAt));
   return { text, finish, outputTokens, model, firstTokenMs };

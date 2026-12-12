@@ -93,6 +93,10 @@ route('POST', '/api/run', async ({ request, env, clientIp }) => {
               messages,
               maxTokens: Math.round(tokenBudget * 1.5),
               signal: request.signal,
+              // 云函数单次最长 30 秒：整次请求的上限必须比它短，否则平台会先把连接掐断，
+              // 用户看到的就成了「连接中断」，而不是带着已写的内容续写
+              firstTokenTimeoutMs: Math.min(12_000, config.runBudgetMs / 2),
+              hardTimeoutMs: config.runBudgetMs,
               onDelta: (text) => {
                 emitted += 1;
                 send('delta', { text });
