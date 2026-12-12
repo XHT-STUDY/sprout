@@ -12,7 +12,7 @@ export interface RuntimeLog {
 
 export type HealthInfo = { model: string; backupModel: string; configured: boolean };
 
-interface SproutState {
+export interface SproutState {
   loaded: boolean;
   loadError: string | null;
   projects: Project[];
@@ -49,29 +49,101 @@ interface SproutState {
 }
 
 const MAX_LOGS = 200;
-const saveTimers = new Map<string, number>();
+/** 流式输出的草稿每几十毫秒就变一次：攒这么久再写，免得每个增量都写一遍 */
+const SAVE_DELAY_MS = 300;
+/** 但不能一直攒着，页面说关就关：最多攒这么久一定写一次 */
+const SAVE_MAX_WAIT_MS = 1500;
 
-/** 写 IndexedDB 前先攒 300ms，避免流式输出时每个增量都写盘。 */
-function persist(project: Project): void {
-  window.clearTimeout(saveTimers.get(project.id));
-  saveTimers.set(
-    project.id,
-    window.setTimeout(() => {
-      saveTimers.delete(project.id);
-      void db.saveProject(project).catch((err) => console.error('[store] 保存失败', err));
-    }, 300),
-  );
+interface PendingSave {
+  project: Project;
+  timer: number;
+  /** 从什么时候开始攒的 */
+  since: number;
+}
+const pendingSaves = new Map<string, PendingSave>();
+
+function write(project: Project): void {
+  void db.saveProject(project).catch((err) => console.error('[store] 保存失败', err));
+}
+
+/**
+ * 把项目的最新状态写进 IndexedDB。
+ * 文件写完、存版本、运行结束这类改动当场就写（默认）；
+ * 只有流式输出的草稿会攒一攒（'soon'），而且最多攒 SAVE_MAX_WAIT_MS。
+ * 同一个项目同时最多挂着一个攒着的保存，里面永远是最新状态，所以后写的不会覆盖先写的。
+ */
+function persist(project: Project, mode: 'now' | 'soon' = 'now'): void {
+  const { id } = project;
+  const pending = pendingSaves.get(id);
+  window.clearTimeout(pending?.timer);
+  if (mode === 'now') {
+    pendingSaves.delete(id);
+    write(project);
+    return;
+  }
+  const since = pending?.since ?? Date.now();
+  // 已经攒得够久了，这一回不再等
+  const wait = Math.max(0, Math.min(SAVE_DELAY_MS, SAVE_MAX_WAIT_MS - (Date.now() - since)));
+  const timer = window.setTimeout(() => {
+    pendingSaves.delete(id);
+    write(project);
+  }, wait);
+  pendingSaves.set(id, { project, timer, since });
+}
+
+/** 作废攒着的保存（比如项目被删了，不能再写回去） */
+function cancelSave(projectId: string): void {
+  window.clearTimeout(pendingSaves.get(projectId)?.timer);
+  pendingSaves.delete(projectId);
+}
+
+/** 页面要被关掉或切到后台了：攒着的改动立刻写出去，不然就丢了 */
+function flushSaves(): void {
+  for (const [id, { project, timer }] of pendingSaves) {
+    window.clearTimeout(timer);
+    pendingSaves.delete(id);
+    write(project);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushSaves);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSaves();
+  });
+}
+
+/**
+ * 读出来还标着「运行中」的那一次，其实已经没人跑了：刷新或关掉页面时被打断了。
+ * 改成「已停下」，已经写出来的草稿留着，用户可以点「继续」，也可以发新的。
+ */
+function settleInterrupted(project: Project): Project {
+  if (!project.runs.some((run) => run.status === 'running')) return project;
+  return {
+    ...project,
+    runs: project.runs.map((run) =>
+      run.status !== 'running'
+        ? run
+        : {
+            ...run,
+            status: 'stopped',
+            // 页面是什么时候关的无从知道，按最后一次改动算
+            endedAt: Math.max(run.startedAt, project.updatedAt),
+            steps: run.steps.map((step) => (step.status === 'running' ? { ...step, status: 'pending' } : step)),
+          },
+    ),
+  };
 }
 
 const emptyRuntime = (): RuntimeLog => ({ errors: [], logs: [], readyAt: null, interactive: null });
 
 export const useSprout = create<SproutState>((set, get) => {
   /** 只改动一个项目，并把它排进保存队列 */
-  const mutate = (projectId: string, update: (project: Project) => Project) => {
+  const mutate = (projectId: string, update: (project: Project) => Project, mode: 'now' | 'soon' = 'now') => {
     const projects = get().projects.map((project) => (project.id === projectId ? update(project) : project));
     set({ projects });
     const changed = projects.find((project) => project.id === projectId);
-    if (changed) persist(changed);
+    if (changed) persist(changed, mode);
   };
 
   const patchRunIn = (project: Project, runId: string, patch: Partial<RunRecord>): Project => ({
@@ -102,6 +174,10 @@ export const useSprout = create<SproutState>((set, get) => {
           projects = [sample];
           await db.saveProject(sample);
         }
+        // 上次关掉页面时还在跑的那一次改成「已停下」，并存回去
+        const settled = projects.map(settleInterrupted);
+        await Promise.all(settled.filter((project, index) => project !== projects[index]).map((project) => db.saveProject(project)));
+        projects = settled;
         const hashId = /#\/p\/([A-Za-z0-9-]+)/.exec(window.location.hash)?.[1];
         set({ projects, loaded: true, activeId: hashId && projects.some((p) => p.id === hashId) ? hashId : null });
       } catch (err) {
@@ -133,6 +209,8 @@ export const useSprout = create<SproutState>((set, get) => {
       const projects = get().projects.filter((project) => project.id !== id);
       set((state) => ({ projects, activeId: state.activeId === id ? null : state.activeId }));
       if (id === SAMPLE_ID) dismissSample();
+      // 攒着的保存作废，不然项目删掉之后又会被写回来
+      cancelSave(id);
       void db.deleteProject(id).catch((err) => console.error('[store] 删除失败', err));
     },
 
@@ -151,15 +229,20 @@ export const useSprout = create<SproutState>((set, get) => {
 
     patchRun: (projectId, runId, patch) => mutate(projectId, (project) => patchRunIn(project, runId, patch)),
 
+    // 只有草稿在变（流式输出中）才攒一攒再写；状态、产物变了就当场写
     patchStep: (projectId, runId, index, patch) =>
-      mutate(projectId, (project) => ({
-        ...project,
-        runs: project.runs.map((run) =>
-          run.id === runId
-            ? { ...run, steps: run.steps.map((step, i) => (i === index ? { ...step, ...patch } : step)) }
-            : run,
-        ),
-      })),
+      mutate(
+        projectId,
+        (project) => ({
+          ...project,
+          runs: project.runs.map((run) =>
+            run.id === runId
+              ? { ...run, steps: run.steps.map((step, i) => (i === index ? { ...step, ...patch } : step)) }
+              : run,
+          ),
+        }),
+        Object.keys(patch).every((key) => key === 'draft') ? 'soon' : 'now',
+      ),
 
     setRunSteps: (projectId, runId, steps) =>
       mutate(projectId, (project) => ({

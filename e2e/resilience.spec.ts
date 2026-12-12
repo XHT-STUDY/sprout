@@ -22,6 +22,26 @@ test('中途停下，再从停下的地方继续，最后仍然通过审查', as
   await expect(page.getByTestId('version-select').locator('option')).toHaveCount(1);
 });
 
+test('生成到一半刷新页面：这一次算作停下，写好的还在，能接着做完', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^番茄钟\s*25 分钟一轮/ }).click();
+
+  // 等工程师开始写第一个文件，然后像手滑一样刷新
+  const card = page.getByTestId('agent-card').first();
+  await expect(card.getByTestId('streaming-code')).toBeVisible();
+  await page.reload();
+
+  // 刷新之后没有谁会在后台接着跑：如实显示「已停下」，输入框也照常能用
+  await expect(card).toHaveAttribute('data-run-status', 'stopped');
+  await expect(card).toContainText('已停下，写好的内容都保留着。');
+  await expect(page.getByRole('button', { name: '停止生成' })).toHaveCount(0);
+
+  await card.getByRole('button', { name: '继续生成' }).click();
+  await waitForRun(page, 0);
+  await expect(card).toContainText('审查通过');
+  await expect(page.getByTestId('version-select').locator('option')).toHaveCount(1);
+});
+
 test('没配模型密钥：提前说清楚，不让人白等', async ({ page }) => {
   await page.route('**/api/health', (route) =>
     route.fulfill({ json: { ok: false, model: 'qwen', backupModel: 'glm', configured: false } }),
