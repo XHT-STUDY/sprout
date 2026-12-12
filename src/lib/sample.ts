@@ -75,9 +75,19 @@ export function buildSampleProject(now = Date.now()): Project {
   };
 }
 
+interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** 浏览器的本地存储；脚本在 Node 里跑到这段代码时没有它，就当作不存在 */
+function localStore(): KeyValueStorage | null {
+  return (globalThis as { localStorage?: KeyValueStorage }).localStorage ?? null;
+}
+
 export function isSampleDismissed(): boolean {
   try {
-    return window.localStorage.getItem(DISMISSED_KEY) === '1';
+    return localStore()?.getItem(DISMISSED_KEY) === '1';
   } catch {
     return false;
   }
@@ -85,7 +95,7 @@ export function isSampleDismissed(): boolean {
 
 export function dismissSample(): void {
   try {
-    window.localStorage.setItem(DISMISSED_KEY, '1');
+    localStore()?.setItem(DISMISSED_KEY, '1');
   } catch {
     // 浏览器不让写本地存储：那就下次打开时再放一次示例
   }
