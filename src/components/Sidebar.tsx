@@ -43,8 +43,19 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
       }`}
     >
       <div className="flex h-14 shrink-0 items-center gap-2.5 pl-4 pr-2">
-        <Logo />
-        <span className="flex-1 text-[15px] font-semibold tracking-tight">Sprout</span>
+        {/* 点名字回到首页：那里有例子，可以重新做一个应用 */}
+        <button
+          type="button"
+          onClick={() => {
+            selectProject(null);
+            onClose();
+          }}
+          aria-label="回到首页"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left transition hover:opacity-80 active:scale-[0.98]"
+        >
+          <Logo />
+          <span className="truncate text-[15px] font-semibold tracking-tight">Sprout</span>
+        </button>
         <button
           type="button"
           onClick={onClose}
