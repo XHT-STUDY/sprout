@@ -38,7 +38,7 @@ export default function App() {
   if (!loaded) {
     return (
       <div className="flex h-full items-center justify-center bg-neutral-50">
-        <p className="text-sm text-neutral-400">正在打开工作区…</p>
+        <p className="text-sm text-neutral-500">正在打开工作区…</p>
       </div>
     );
   }

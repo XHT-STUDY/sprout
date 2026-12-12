@@ -19,3 +19,6 @@ coverage/
 Thumbs.db
 *.local
 *.log
+
+# 冒烟测试的产出
+.smoke/

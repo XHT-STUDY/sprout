@@ -99,7 +99,7 @@ export function RunTimeline({ project, run, latest }: { project: Project; run: R
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-neutral-900">
               {running ? AGENTS[activeRole].name : roles.length === 1 ? AGENTS[roles[0]].name : 'AI 团队'}
-              {running && <span className="ml-2 text-xs font-normal text-neutral-400">{AGENTS[activeRole].title}</span>}
+              {running && <span className="ml-2 text-xs font-normal text-neutral-500">{AGENTS[activeRole].title}</span>}
             </span>
             <span className="block truncate text-xs text-neutral-500" data-testid="agent-status">
               {statusLine}
@@ -107,11 +107,11 @@ export function RunTimeline({ project, run, latest }: { project: Project; run: R
           </span>
         </button>
         {!running && !isAnswer && (
-          <span className="shrink-0 text-neutral-400">
+          <span className="shrink-0 text-neutral-500">
             {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
           </span>
         )}
-        <span className="shrink-0 font-mono text-xs tabular-nums text-neutral-400">{stopwatch(elapsed)}</span>
+        <span className="shrink-0 font-mono text-xs tabular-nums text-neutral-500">{stopwatch(elapsed)}</span>
         {running && (
           <button
             type="button"
@@ -200,10 +200,10 @@ function TimelineBlock({ block, last, expanded }: { block: Block; last: boolean;
       <div className="min-w-0 flex-1">
         <div className="flex min-h-6 items-center gap-2">
           <span className={`text-sm font-medium ${settled ? 'text-neutral-500' : 'text-neutral-800'}`}>{AGENTS[role].name}</span>
-          {!expanded && <span className="min-w-0 truncate text-xs text-neutral-400">{summary(block, started, report)}</span>}
+          {!expanded && <span className="min-w-0 truncate text-xs text-neutral-500">{summary(block, started, report)}</span>}
           <span className="ml-auto flex shrink-0 items-center gap-2">
             {active?.draft && role !== 'engineer' && (
-              <span className="font-mono text-[11px] tabular-nums text-neutral-400">{(active.draft ?? '').length} 字</span>
+              <span className="font-mono text-[11px] tabular-nums text-neutral-500">{(active.draft ?? '').length} 字</span>
             )}
             <BlockIcon status={active ? 'running' : failed ? 'error' : settled ? 'done' : 'pending'} />
           </span>
@@ -263,7 +263,7 @@ function blockBody(block: Block, active: StepState | undefined): ReactNode {
                 <StepIcon status={step.status} />
                 <span className="font-mono text-xs text-neutral-700">{step.target}</span>
                 {step.repair && <span className="rounded bg-amber-50 px-1 text-[11px] text-amber-700">修复</span>}
-                <span className="ml-auto text-[11px] tabular-nums text-neutral-400">
+                <span className="ml-auto text-[11px] tabular-nums text-neutral-500">
                   {step.status === 'running' && step.draft ? `${lineCount(step.draft)} 行` : ''}
                 </span>
                 {step.error && <span className="w-full pl-6 text-xs text-red-600">{step.error}</span>}
@@ -305,7 +305,7 @@ function Working({ text, chars }: { text: string; chars: number }) {
     <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3" data-testid="working">
       <div className="flex items-center justify-between gap-3 text-xs text-neutral-500">
         <span>{text}</span>
-        {chars > 0 && <span className="font-mono tabular-nums text-neutral-400">{chars} 字</span>}
+        {chars > 0 && <span className="font-mono tabular-nums text-neutral-500">{chars} 字</span>}
       </div>
       <div className="mt-2 space-y-1.5">
         <div className="skeleton h-2 w-4/5 rounded" />

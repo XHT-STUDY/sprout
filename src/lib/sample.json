@@ -1,0 +1,194 @@
+{
+  "prompt": "做一个番茄钟：25 分钟专注计时，可以开始、暂停、重置，并显示今天完成了几个番茄。",
+  "title": "番茄钟",
+  "outputTokens": 1952,
+  "createdBeforeMs": 531,
+  "lastEndMs": 10143,
+  "versionAfterMs": 10156,
+  "steps": [
+    {
+      "stage": "lead",
+      "label": "理解需求",
+      "status": "done",
+      "target": null,
+      "start": 0,
+      "end": 214,
+      "artifact": {
+        "lead": {
+          "brief": "给想专注的人做一个番茄钟：25 分钟一轮倒计时，可以开始、暂停、重置，并记下今天完成了几个。",
+          "intent": "create",
+          "steps": [
+            "pm",
+            "design",
+            "engineer"
+          ],
+          "title": "番茄钟"
+        }
+      }
+    },
+    {
+      "stage": "pm",
+      "label": "写需求卡",
+      "status": "done",
+      "target": null,
+      "start": 226,
+      "end": 567,
+      "artifact": {
+        "prd": {
+          "audience": "想用番茄工作法专注的人",
+          "entities": [
+            "剩余秒数",
+            "当前模式",
+            "已完成个数"
+          ],
+          "features": [
+            "25 分钟专注倒计时，可以开始、暂停、重置",
+            "专注和休息两种模式，一轮结束自动切换",
+            "记录今天完成的番茄数和累计专注时长",
+            "大号数字显示剩余时间，一眼看清"
+          ],
+          "name": "番茄钟",
+          "oneLiner": "一轮 25 分钟，把专注变成可以数得清的小块",
+          "views": [
+            "模式切换",
+            "倒计时",
+            "控制按钮",
+            "今日统计"
+          ]
+        }
+      }
+    },
+    {
+      "stage": "design",
+      "label": "出设计板",
+      "status": "done",
+      "target": null,
+      "start": 588,
+      "end": 1032,
+      "artifact": {
+        "design": {
+          "components": [
+            "模式切换",
+            "倒计时数字",
+            "主按钮",
+            "次按钮",
+            "统计卡片"
+          ],
+          "fontStack": "系统无衬线字体；倒计时用细字重大号数字，说明文字用常规字重",
+          "mood": "温暖、克制，像一张安静的桌面",
+          "palette": [
+            {
+              "hex": "#e2574c",
+              "name": "primary",
+              "usage": "主按钮、进行中的强调"
+            },
+            {
+              "hex": "#1f2933",
+              "name": "ink",
+              "usage": "标题和数字"
+            },
+            {
+              "hex": "#7b8794",
+              "name": "muted",
+              "usage": "说明文字"
+            },
+            {
+              "hex": "#f6f7f9",
+              "name": "bg",
+              "usage": "页面背景"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "stage": "engineer",
+      "label": "编写 index.html",
+      "status": "done",
+      "target": "index.html",
+      "start": 1053,
+      "end": 2303,
+      "artifact": null
+    },
+    {
+      "stage": "engineer",
+      "label": "编写 style.css",
+      "status": "done",
+      "target": "style.css",
+      "start": 2310,
+      "end": 5705,
+      "artifact": null
+    },
+    {
+      "stage": "engineer",
+      "label": "编写 main.js",
+      "status": "done",
+      "target": "main.js",
+      "start": 5716,
+      "end": 8275,
+      "artifact": null
+    },
+    {
+      "stage": "qa",
+      "label": "运行应用，逐项检查",
+      "status": "done",
+      "target": null,
+      "start": 8282,
+      "end": 10143,
+      "artifact": {
+        "qa": {
+          "passed": true,
+          "interactive": 5,
+          "checks": [
+            {
+              "id": "syntax",
+              "label": "三个文件齐全、脚本语法正确",
+              "passed": true,
+              "detail": "main.js 可以正常解析"
+            },
+            {
+              "id": "css",
+              "label": "样式表完整",
+              "passed": true,
+              "detail": "花括号配对，没有写了一半的注释"
+            },
+            {
+              "id": "styled",
+              "label": "样式基本齐全",
+              "passed": true,
+              "detail": "16 个样式类都有对应规则"
+            },
+            {
+              "id": "load",
+              "label": "加载过程没有报错",
+              "passed": true,
+              "detail": "页面加载顺利"
+            },
+            {
+              "id": "content",
+              "label": "页面有内容",
+              "passed": true,
+              "detail": "页面上有 60 个字符的文字",
+              "file": "index.html"
+            },
+            {
+              "id": "interactive",
+              "label": "界面可以交互",
+              "passed": true,
+              "detail": "找到 5 个可交互元素",
+              "files": [
+                "index.html",
+                "main.js"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "files": {
+    "index.html": "<main class=\"app\">\n  <header class=\"app-header\">\n    <h1>番茄钟</h1>\n    <p class=\"subtitle\">专注 25 分钟，休息 5 分钟</p>\n  </header>\n  <section class=\"timer-card\">\n    <div class=\"mode-switch\">\n      <button id=\"mode-focus\" class=\"mode active\" type=\"button\">专注</button>\n      <button id=\"mode-break\" class=\"mode\" type=\"button\">休息</button>\n    </div>\n    <div id=\"timer\" class=\"timer\" role=\"timer\">25:00</div>\n    <div class=\"controls\">\n      <button id=\"start\" class=\"btn primary\" type=\"button\">开始</button>\n      <button id=\"pause\" class=\"btn\" type=\"button\">暂停</button>\n      <button id=\"reset\" class=\"btn ghost\" type=\"button\">重置</button>\n    </div>\n  </section>\n  <section class=\"stats\">\n    <div class=\"stat\">\n      <span id=\"count\" class=\"stat-value\">0</span>\n      <span class=\"stat-label\">今天完成</span>\n    </div>\n    <div class=\"stat\">\n      <span id=\"total\" class=\"stat-value\">0 分钟</span>\n      <span class=\"stat-label\">专注时长</span>\n    </div>\n  </section>\n</main>",
+    "style.css": ":root {\n  --bg: #f6f7f9;\n  --card: #ffffff;\n  --ink: #1f2933;\n  --muted: #7b8794;\n  --line: #e4e7eb;\n  --primary: #e2574c;\n  --primary-soft: #fdecea;\n  --radius: 16px;\n  --shadow: 0 10px 30px rgba(31, 41, 51, 0.08);\n}\n\n* {\n  box-sizing: border-box;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  font-family: system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif;\n  color: var(--ink);\n  background: var(--bg);\n}\n\n.app {\n  width: min(420px, 100% - 32px);\n  padding: 24px 0;\n}\n\n.app-header {\n  text-align: center;\n  margin-bottom: 20px;\n}\n\n.app-header h1 {\n  margin: 0 0 4px;\n  font-size: 28px;\n  letter-spacing: -0.02em;\n}\n\n.subtitle {\n  margin: 0;\n  font-size: 14px;\n  color: var(--muted);\n}\n\n.timer-card {\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  padding: 24px;\n  text-align: center;\n}\n\n.mode-switch {\n  display: inline-flex;\n  gap: 4px;\n  padding: 4px;\n  border-radius: 999px;\n  background: var(--bg);\n}\n\n.mode {\n  border: 0;\n  border-radius: 999px;\n  padding: 6px 16px;\n  font-size: 13px;\n  color: var(--muted);\n  background: transparent;\n  cursor: pointer;\n  transition: background 0.2s, color 0.2s;\n}\n\n.mode.active {\n  background: var(--card);\n  color: var(--ink);\n  box-shadow: 0 1px 3px rgba(31, 41, 51, 0.12);\n}\n\n.timer {\n  margin: 24px 0;\n  font-size: 72px;\n  font-weight: 200;\n  font-variant-numeric: tabular-nums;\n  line-height: 1;\n}\n\n.controls {\n  display: flex;\n  justify-content: center;\n  gap: 10px;\n}\n\n.btn {\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  padding: 10px 18px;\n  font-size: 14px;\n  color: var(--ink);\n  background: var(--card);\n  cursor: pointer;\n  transition: transform 0.15s, background 0.2s, box-shadow 0.2s;\n}\n\n.btn:hover {\n  transform: translateY(-1px);\n  box-shadow: 0 4px 12px rgba(31, 41, 51, 0.1);\n}\n\n.btn.primary {\n  border-color: var(--primary);\n  background: var(--primary);\n  color: #fff;\n}\n\n.btn.primary:hover {\n  background: #cf4b41;\n}\n\n.btn.ghost {\n  border-color: transparent;\n  background: transparent;\n  color: var(--muted);\n}\n\n.stats {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 12px;\n  margin-top: 16px;\n}\n\n.stat {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  padding: 14px 16px;\n  border-radius: 12px;\n  background: var(--primary-soft);\n}\n\n.stat-value {\n  font-size: 22px;\n  font-weight: 600;\n}\n\n.stat-label {\n  font-size: 12px;\n  color: var(--muted);\n}\n\n@media (max-width: 600px) {\n  .timer {\n    font-size: 56px;\n  }\n}",
+    "main.js": "(function () {\n  var FOCUS = 25 * 60;\n  var BREAK = 5 * 60;\n  var remaining = FOCUS;\n  var mode = 'focus';\n  var ticking = false;\n  var handle = null;\n  var done = 0;\n\n  var el = {\n    timer: document.getElementById('timer'),\n    start: document.getElementById('start'),\n    pause: document.getElementById('pause'),\n    reset: document.getElementById('reset'),\n    focus: document.getElementById('mode-focus'),\n    brk: document.getElementById('mode-break'),\n    count: document.getElementById('count'),\n    total: document.getElementById('total')\n  };\n\n  function render() {\n    var minutes = Math.floor(remaining / 60);\n    var seconds = remaining % 60;\n    el.timer.textContent = minutes + ':' + String(seconds).padStart(2, '0');\n    el.focus.classList.toggle('active', mode === 'focus');\n    el.brk.classList.toggle('active', mode === 'break');\n  }\n\n  function stop() {\n    ticking = false;\n    clearInterval(handle);\n  }\n\n  function tick() {\n    remaining -= 1;\n    if (remaining <= 0) {\n      stop();\n      if (mode === 'focus') {\n        done += 1;\n        el.count.textContent = done;\n        el.total.textContent = done * 25 + ' 分钟';\n      }\n      mode = mode === 'focus' ? 'break' : 'focus';\n      remaining = mode === 'focus' ? FOCUS : BREAK;\n    }\n    render();\n  }\n\n  function start() {\n    if (ticking) return;\n    ticking = true;\n    handle = setInterval(tick, 1000);\n  }\n\n  el.start.addEventListener('click', start);\n  el.pause.addEventListener('click', stop);\n  el.reset.addEventListener('click', function () {\n    stop();\n    remaining = mode === 'focus' ? FOCUS : BREAK;\n    render();\n  });\n  el.focus.addEventListener('click', function () {\n    mode = 'focus';\n    remaining = FOCUS;\n    stop();\n    render();\n  });\n  el.brk.addEventListener('click', function () {\n    mode = 'break';\n    remaining = BREAK;\n    stop();\n    render();\n  });\n\n  render();\n})();"
+  }
+}

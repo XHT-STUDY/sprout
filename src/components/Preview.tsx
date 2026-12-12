@@ -113,7 +113,7 @@ export function Preview({ project }: { project: Project }) {
             }`}
           >
             <MousePointerClick className="size-3.5" />
-            点选
+            <span className="hidden sm:inline">点选</span>
           </button>
         )}
 
@@ -131,8 +131,8 @@ export function Preview({ project }: { project: Project }) {
         )}
 
         {project.versions.length > 0 && (
-          <label className="ml-auto flex items-center gap-1.5 text-xs text-neutral-500">
-            <History className="size-3.5" />
+          <label className="ml-auto flex min-w-0 items-center gap-1.5 text-xs text-neutral-500">
+            <History className="size-3.5 shrink-0" />
             <span className="sr-only">版本</span>
             <select
               aria-label="版本"
@@ -142,7 +142,7 @@ export function Preview({ project }: { project: Project }) {
                 restoreVersion(project.id, event.target.value);
                 setRestoredTo(event.target.value);
               }}
-              className="max-w-48 rounded-md border border-neutral-200 bg-white py-1 pl-2 pr-1 text-xs text-neutral-700 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+              className="min-w-0 max-w-36 rounded-md border border-neutral-200 bg-white py-1 pl-2 pr-1 text-xs text-neutral-700 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100 sm:max-w-48"
             >
               {project.versions.map((version, index) => (
                 <option key={version.id} value={version.id}>
@@ -196,7 +196,7 @@ export function Preview({ project }: { project: Project }) {
                   />
                 ))}
               </div>
-              <p className="mt-3 text-[11px] text-neutral-400">全程需要 40–90 秒，可以先看看左边团队在做什么</p>
+              <p className="mt-3 text-[11px] text-neutral-500">全程需要 40–90 秒，可以先看看左边团队在做什么</p>
             </div>
           </div>
         )}
@@ -205,7 +205,7 @@ export function Preview({ project }: { project: Project }) {
       {consoleOpen && <ConsolePanel onClose={() => setConsoleOpen(false)} />}
 
       {runtime.readyAt && latestVersion && !building && (
-        <div className="flex h-8 shrink-0 items-center gap-3 border-t border-neutral-200 bg-white px-3 text-[11px] text-neutral-400">
+        <div className="flex h-8 shrink-0 items-center gap-3 border-t border-neutral-200 bg-white px-3 text-[11px] text-neutral-500">
           <span>可交互元素 {runtime.interactive ?? 0} 个</span>
           {errorCount === 0 && <span className="text-brand-600">运行正常</span>}
           <button
@@ -331,7 +331,7 @@ function DeviceButton({
       aria-pressed={active}
       onClick={onClick}
       className={`flex h-6 w-7 items-center justify-center rounded transition ${
-        active ? 'bg-white text-neutral-800 shadow-sm' : 'text-neutral-400 hover:text-neutral-700'
+        active ? 'bg-white text-neutral-800 shadow-sm' : 'text-neutral-500 hover:text-neutral-700'
       }`}
     >
       {children}

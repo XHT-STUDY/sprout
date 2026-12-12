@@ -211,29 +211,35 @@ export interface Project {
   schemaVersion: 1;
 }
 
-export const EXAMPLE_PROMPTS: { title: string; prompt: string }[] = [
+export const EXAMPLE_PROMPTS: { title: string; prompt: string; hint: string }[] = [
   {
     title: '番茄钟',
+    hint: '25 分钟一轮的专注计时',
     prompt: '做一个番茄钟：25 分钟专注计时，可以开始、暂停、重置，并显示今天完成了几个番茄。',
   },
   {
     title: '待办清单',
+    hint: '添加、勾选、筛选、删除',
     prompt: '做一个待办清单：能添加、勾选完成、删除任务，可以按「全部 / 未完成 / 已完成」筛选，底部显示剩余数量。',
   },
   {
     title: '记忆翻牌',
+    hint: '4×4 翻牌配对小游戏',
     prompt: '做一个 4×4 的记忆翻牌游戏：翻开两张一样的牌就会消除，记录步数和用时，全部配对后显示成绩。',
   },
   {
     title: '记账仪表盘',
+    hint: '示例数据的收支占比',
     prompt: '做一个记账仪表盘：用示例数据展示本月的收入和支出，按分类显示占比，可以切换月份看趋势。',
   },
   {
     title: '产品落地页',
+    hint: '带校验的订阅表单',
     prompt: '为一个虚构的 AI 笔记应用做一个落地页，包含主标题、卖点、功能卡片和一个带校验的订阅表单。',
   },
   {
     title: '贪吃蛇',
+    hint: '方向键控制，记录最高分',
     prompt: '做一个贪吃蛇游戏：用方向键控制，吃到食物加分、撞墙结束，并记录历史最高分。',
   },
 ];

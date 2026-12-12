@@ -71,7 +71,7 @@ export function DesignCard({ design, size = 'sm' }: { design: Design; size?: Siz
           <li key={`${color.hex}-${color.name}`} className={`flex items-center gap-2 ${size === 'sm' ? 'text-xs' : 'text-[13px]'}`}>
             <span className="size-3 shrink-0 rounded-sm border border-black/10" style={{ background: color.hex }} />
             <span className="text-neutral-700">{color.name}</span>
-            <span className="font-mono uppercase text-neutral-400">{color.hex}</span>
+            <span className="font-mono uppercase text-neutral-500">{color.hex}</span>
             <span className="min-w-0 flex-1 truncate text-right text-neutral-500">{color.usage}</span>
           </li>
         ))}

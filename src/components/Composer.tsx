@@ -5,7 +5,7 @@ import { useSprout } from '@/lib/store/sprout';
 
 const MAX_HEIGHT = 144;
 
-export function Composer() {
+export function Composer({ wide = false }: { wide?: boolean }) {
   // 草稿放在全局状态里：预览区的「点选元素」也能往这里填话
   const value = useSprout((state) => state.composerDraft);
   const setValue = useSprout((state) => state.setComposerDraft);
@@ -36,6 +36,7 @@ export function Composer() {
 
   return (
     <div className="shrink-0 border-t border-neutral-200 bg-white p-3">
+    <div className={wide ? 'mx-auto w-full max-w-3xl' : undefined}>
       <div className="flex items-end gap-2 rounded-2xl border border-neutral-300 bg-white px-3 py-2 transition focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
         <textarea
           ref={textareaRef}
@@ -81,7 +82,8 @@ export function Composer() {
           </button>
         )}
       </div>
-      <p className="mt-1.5 px-1 text-[11px] text-neutral-400">Enter 发送，Shift + Enter 换行</p>
+      <p className="mt-1.5 px-1 text-[11px] text-neutral-500">Enter 发送，Shift + Enter 换行</p>
+    </div>
     </div>
   );
 }

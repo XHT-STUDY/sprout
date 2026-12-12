@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { FileName, Project, RunRecord, StepState, Version } from '../protocol.ts';
+import { SAMPLE_ID, buildSampleProject, dismissSample, isSampleDismissed } from '../sample.ts';
 import * as db from './db.ts';
 
 export interface RuntimeLog {
@@ -94,7 +95,13 @@ export const useSprout = create<SproutState>((set, get) => {
     hydrate: async () => {
       if (get().loaded) return;
       try {
-        const projects = await db.loadAllProjects();
+        let projects = await db.loadAllProjects();
+        // 第一次来、还没有任何项目：先放一个做好的示例
+        if (projects.length === 0 && !isSampleDismissed()) {
+          const sample = buildSampleProject();
+          projects = [sample];
+          await db.saveProject(sample);
+        }
         const hashId = /#\/p\/([A-Za-z0-9-]+)/.exec(window.location.hash)?.[1];
         set({ projects, loaded: true, activeId: hashId && projects.some((p) => p.id === hashId) ? hashId : null });
       } catch (err) {
@@ -125,10 +132,16 @@ export const useSprout = create<SproutState>((set, get) => {
     deleteProject: (id) => {
       const projects = get().projects.filter((project) => project.id !== id);
       set((state) => ({ projects, activeId: state.activeId === id ? null : state.activeId }));
+      if (id === SAMPLE_ID) dismissSample();
       void db.deleteProject(id).catch((err) => console.error('[store] 删除失败', err));
     },
 
-    selectProject: (id) => set({ activeId: id, runtime: emptyRuntime(), mountKey: get().mountKey + 1 }),
+    selectProject: (id) => {
+      // 链接指向的项目不在这台设备上（换了一台电脑打开、或者已经删了）：回到没有选中项目的状态
+      const { loaded, projects, mountKey } = get();
+      const known = id && (!loaded || projects.some((project) => project.id === id)) ? id : null;
+      set({ activeId: known, runtime: emptyRuntime(), mountKey: mountKey + 1 });
+    },
 
     renameProject: (id, title) =>
       mutate(id, (project) => ({ ...project, title: title.trim().slice(0, 40) || project.title })),

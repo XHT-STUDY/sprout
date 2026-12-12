@@ -2,9 +2,13 @@ import { useEffect, useRef } from 'react';
 import { Composer } from './Composer';
 import { Logo } from './Sidebar';
 import { RunTimeline } from './RunTimeline';
+import { AGENTS, AgentAvatar, type RoleId } from '@/lib/agents';
 import { EXAMPLE_PROMPTS } from '@/lib/protocol';
 import { startRun } from '@/lib/run';
 import { useSprout } from '@/lib/store/sprout';
+
+/** 团队出场的顺序，也是他们在时间线里干活的顺序 */
+const TEAM: RoleId[] = ['lead', 'pm', 'design', 'engineer', 'qa'];
 
 export function ChatPanel() {
   const project = useSprout((state) => (state.activeId ? state.projects.find((item) => item.id === state.activeId) : undefined));
@@ -60,48 +64,63 @@ function UserBubble({ text }: { text: string }) {
   );
 }
 
-function PromptGrid({ compact = false }: { compact?: boolean }) {
+/** 还没有项目时的首屏：一句话说明、团队里都有谁、几个能直接点的例子、输入框 */
+function Welcome() {
   return (
-    <div className={`grid gap-2 ${compact ? 'grid-cols-1 sm:grid-cols-2' : 'w-full max-w-4xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'}`}>
-      {EXAMPLE_PROMPTS.map((item) => (
-        <button
-          key={item.title}
-          type="button"
-          onClick={() => void startRun(item.prompt)}
-          className={`group rounded-xl border border-neutral-200 bg-white text-left transition hover:-translate-y-px hover:border-brand-300 hover:shadow-sm active:translate-y-0 ${
-            compact ? 'px-3 py-2.5' : 'px-3.5 py-3'
-          }`}
-        >
-          <div className="flex items-center gap-2 text-sm font-medium text-neutral-800">
-            <span className="size-1.5 rounded-full bg-brand-500 transition group-hover:scale-150" />
-            {item.title}
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-9 px-6 py-10">
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-100">
+              <Logo size={26} />
+            </span>
+            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">一句话，长出一个应用</h1>
           </div>
-          <p className={`mt-1 text-xs leading-5 text-neutral-500 ${compact ? 'line-clamp-2' : ''}`}>{item.prompt}</p>
-        </button>
-      ))}
+          <p className="max-w-xl text-sm leading-6 text-neutral-600">
+            写下你想做的应用，一支五人的 AI 团队接着开工：先把需求和设计想清楚，再写代码，最后自己跑一遍检查。
+            做好的应用能直接用，存在你这台设备的浏览器里。
+          </p>
+        </div>
+
+        <ol className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="团队里都有谁">
+          {TEAM.map((role) => (
+            <li key={role} className="flex items-center gap-2.5">
+              <AgentAvatar role={role} size={30} />
+              <span className="min-w-0">
+                <span className="block text-sm leading-5 font-medium text-neutral-800">{AGENTS[role].name}</span>
+                <span className="block text-xs leading-5 text-neutral-500">{AGENTS[role].title}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+
+        <ExampleList />
+      </div>
+      <Composer wide />
     </div>
   );
 }
 
-/** 还没有项目时的首屏：一句话说明 + 能直接点的示例 + 输入框 */
-function Welcome() {
+/** 几个现成的例子：一行一个，点一下就开始做 */
+function ExampleList({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-1 flex-col items-center justify-center gap-9 px-6 py-10">
-        <div className="max-w-xl space-y-3 text-center">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand-100">
-            <Logo size={30} />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">一句话，长出一个应用</h1>
-          <p className="text-sm leading-6 text-neutral-500">
-            写下你的想法，一支 AI 团队接着开工：领队拆需求，产品经理写需求卡，
-            <br />
-            设计师出设计板，工程师写代码。应用在右边直接跑起来，不满意接着改。
-          </p>
-        </div>
-        <PromptGrid />
-      </div>
-      <Composer />
+    <div>
+      <h2 className="text-xs font-medium text-neutral-500">{compact ? '挑一个试试，或者自己写一句' : '不知道做什么？挑一个试试'}</h2>
+      <ul className={`mt-1 ${compact ? '' : 'grid gap-x-2 sm:grid-cols-2'}`}>
+        {EXAMPLE_PROMPTS.map((item) => (
+          <li key={item.title}>
+            <button
+              type="button"
+              onClick={() => void startRun(item.prompt)}
+              className="group flex w-full items-baseline gap-2 rounded-lg px-3 py-2 text-left transition hover:bg-white hover:shadow-[0_1px_2px_rgba(0,0,0,0.06)] active:scale-[0.99]"
+            >
+              <span className="size-1.5 shrink-0 self-center rounded-full bg-brand-500 transition-transform duration-200 group-hover:scale-150" />
+              <span className="shrink-0 text-sm font-medium text-neutral-800">{item.title}</span>
+              <span className="min-w-0 text-xs leading-5 text-neutral-500">{item.hint}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -109,12 +128,9 @@ function Welcome() {
 /** 已有项目但还没有对话 */
 function ProjectStart() {
   return (
-    <div className="space-y-4 py-2">
-      <div className="space-y-1.5 text-center">
-        <h2 className="text-lg font-semibold text-neutral-900">想做一个什么应用？</h2>
-        <p className="text-sm text-neutral-500">挑一个试试，或者自己写一句。</p>
-      </div>
-      <PromptGrid compact />
+    <div className="space-y-3 py-2">
+      <h2 className="text-base font-semibold text-neutral-900">想做一个什么应用？</h2>
+      <ExampleList compact />
     </div>
   );
 }

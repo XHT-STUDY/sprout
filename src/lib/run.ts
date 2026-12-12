@@ -5,6 +5,7 @@
  */
 import type { ZodType } from 'zod';
 import { RunApiError, streamRun, type RunResult } from './api.ts';
+import { parseJson } from './json.ts';
 import { runQa } from './qa.ts';
 import { cleanModelOutput, isComplete } from './runtime/assemble.ts';
 import {
@@ -315,21 +316,6 @@ async function requestJsonStep<T>(
   }
 
   throw new RunApiError('bad_output', messageForError('bad_output'), 200);
-}
-
-/** 模型偶尔会在 JSON 外面带点别的东西：取出最外层的对象再解析。 */
-function parseJson(text: string): { ok: true; value: unknown } | { ok: false; error: string } {
-  let body = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  const fenced = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/.exec(body);
-  if (fenced) body = fenced[1].trim();
-  const start = body.indexOf('{');
-  const end = body.lastIndexOf('}');
-  if (start === -1 || end <= start) return { ok: false, error: '没有找到 JSON 对象' };
-  try {
-    return { ok: true, value: JSON.parse(body.slice(start, end + 1)) };
-  } catch (err) {
-    return { ok: false, error: (err as Error).message };
-  }
 }
 
 /** 审查员：不调模型，把应用真实跑一遍。 */

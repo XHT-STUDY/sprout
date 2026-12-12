@@ -11,7 +11,7 @@ export function DocsView({ project }: { project: Project }) {
           📋
         </div>
         <p className="text-sm text-neutral-500">还没有需求卡和设计板</p>
-        <p className="max-w-xs text-xs leading-5 text-neutral-400">
+        <p className="max-w-xs text-xs leading-5 text-neutral-500">
           在左边写下想法，产品经理和设计师会先把需求和视觉方案写在这里，再交给工程师。
         </p>
       </div>
@@ -39,7 +39,7 @@ export function DocsView({ project }: { project: Project }) {
 function Missing({ icon: Icon, text }: { icon: typeof FileText; text: string }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-dashed border-neutral-300 bg-white/60 p-5 text-sm text-neutral-500">
-      <Icon className="size-5 shrink-0 text-neutral-400" />
+      <Icon className="size-5 shrink-0 text-neutral-500" />
       <p className="leading-6">{text}</p>
     </div>
   );

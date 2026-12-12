@@ -29,7 +29,7 @@ export function Workspace() {
           🌱
         </div>
         <p className="text-sm text-neutral-500">你做好的应用会显示在这里</p>
-        <p className="max-w-xs text-xs leading-5 text-neutral-400">
+        <p className="max-w-xs text-xs leading-5 text-neutral-500">
           在左边写下想法，工程师写完代码，这里就会长出一个可以直接操作的应用。
         </p>
       </section>
@@ -52,7 +52,7 @@ export function Workspace() {
               aria-selected={active === item.id}
               onClick={() => setTab(item.id)}
               data-testid={`tab-${item.id}`}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition ${
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition active:scale-95 ${
                 active === item.id ? 'bg-white font-medium text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'
               }`}
             >
@@ -68,7 +68,7 @@ export function Workspace() {
           onChange={(event) => renameProject(project.id, event.target.value)}
           className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-sm text-neutral-700 outline-none transition hover:border-neutral-200 focus:border-brand-400 focus:bg-white"
         />
-        <span className="hidden shrink-0 text-[11px] text-neutral-400 sm:inline">
+        <span className="hidden shrink-0 text-[11px] text-neutral-500 sm:inline">
           {fileCount > 0 ? `${fileCount} 个文件 · 原生 HTML / CSS / JS` : '需求与设计'}
         </span>
       </header>
