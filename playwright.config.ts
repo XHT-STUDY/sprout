@@ -7,9 +7,11 @@ import { defineConfig } from '@playwright/test';
  *     npm run test:e2e
  *
  * 不启动也行：这里配了 webServer，Playwright 会自己拉起来，跑完再关掉。
+ * 端口上已经有服务时会直接复用，所以 e2e/global-setup.ts 会先确认那不是真实模型的服务。
  */
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   timeout: 120_000,
   // 假模型下一次完整生成大约 10 秒
   expect: { timeout: 15_000 },

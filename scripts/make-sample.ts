@@ -5,6 +5,7 @@
  *
  * 产出目录里要有 index.html / style.css / main.js；元信息是从产品里导出的
  * 简报、需求卡、设计板、每一步的用时和审查结果（相对这一次运行开始的毫秒数）。
+ * 两样都可以用 scripts/export-sample.ts 从产品里导出的项目数据直接整理出来。
  * 怎么导出见 README「更新内置示例」。
  */
 import { readFile, writeFile } from 'node:fs/promises';

@@ -17,9 +17,9 @@ test('手机宽度：项目列表是抽屉，页面不横向溢出', async ({ pa
   await drawer.getByRole('button', { name: /示例/ }).click();
 
   await expect(page).toHaveURL(/#\/p\/sprout-sample/);
-  // 选中之后抽屉自动收起，顶栏显示项目名
+  // 选中之后抽屉自动收起，顶栏显示项目名（内置示例现在是真实模型做出来的记账仪表盘）
   await expect(menu).toBeVisible();
-  await expect(page.locator('header').first()).toContainText('番茄钟');
+  await expect(page.locator('header').first()).toContainText('记账仪表盘');
   expect(await overflows(page)).toBe(false);
 
   await expect(page.getByTestId('preview-frame')).toBeVisible();

@@ -11,6 +11,14 @@
 
 > 在线体验：部署完成后补上链接。
 
+| 首页 | 做出来的应用 |
+|---|---|
+| ![首页](docs/images/home.png) | ![一次真实运行的结果：记账仪表盘](docs/images/project.png) |
+| **追加修改之后**：领队只让工程师改了两个文件，多了一个版本 | **手机宽度**：对话在上，预览在下 |
+| ![追加修改](docs/images/modified.png) | ![手机宽度](docs/images/mobile.png) |
+
+右边那张是一次真实运行留下的全部东西：简报、需求卡、设计板、三个文件、审查清单，以及做出来的应用。它也是第一次打开时自带的内置示例，不花额度就能翻看。
+
 ## 本地运行
 
 需要 Node.js 22.6 或更高版本。
@@ -36,7 +44,7 @@ npm run dev:mock                # 用本地的假模型，不连外网、不花�
 | `LLM_API_KEY` | 是 | 任意 OpenAI 兼容接口的密钥。默认按阿里云百炼来配。 |
 | `LLM_BASE_URL` | 否 | 接口地址，默认百炼的兼容模式。 |
 | `LLM_MODEL` | 否 | 主模型，默认 `qwen4-35b-a3b`。 |
-| `LLM_MODEL_BACKUP` | 否 | 主模型额度用完或被限流时切到它，默认 `glm-5.4`。 |
+| `LLM_MODEL_BACKUP` | 否 | 主模型额度用完或被限流时切到它，默认 `qwen3.8-omni-flash`。它也要接受「关闭思考」的参数：`glm-5.4` 只允许开启思考，带着这个参数会被接口拒绝。 |
 | `MAX_TOKENS_PER_REQUEST` | 否 | 工程师单次请求的输出预算，默认 2500。 |
 | `RUN_BUDGET_MS` | 否 | 单次请求的时间预算，默认 25000 毫秒。 |
 | `LLM_EXTRA_BODY` | 否 | 随请求发给模型的额外参数（JSON），默认关闭思考过程。 |
@@ -53,15 +61,40 @@ npm run dev:mock                # 用本地的假模型，不连外网、不花�
 | `npm run lint` | 类型检查 |
 | `npm test` | 单元测试 |
 | `npm run test:e2e` | 端到端测试：用真的浏览器对着假模型走主要路径 |
-| `npm run smoke` | 用真实模型把完整流程跑几遍，报告耗时、token 和检查结果 |
+| `npm run smoke` | 用真实模型把完整流程跑几遍：生成、审查、修复，报告耗时、token 和结果 |
 | `npm run build` | 构建前端，并把云函数打包成零依赖的 JS |
-| `npm run deploy` | 构建并部署到 EdgeOne Pages |
+| `npm run deploy` | 构建并部署到 EdgeOne（需要先 `edgeone login`） |
 
-端到端测试需要先下载一次浏览器：`npx playwright install chromium`。
+端到端测试需要先下载一次浏览器：`npx playwright install chromium`。它只打假模型：开跑之前会检查端口上有没有真实模型的服务，有就拒绝运行，免得白白花额度。
 
-`npm run smoke -- --runs 2 --prompts 5` 表示每个需求跑两遍。它会花真实的额度，默认最多花 15 万个输出 token，到了就停。`--model 模型名` 可以临时换一个模型来比较。
+`npm run smoke -- --runs 2 --prompts 5` 表示每个需求跑两遍；`--only 3` 只盯住第三个需求反复试。它会花真实的额度，默认最多花 15 万个输出 token，到了就停。`--model 模型名` 可以临时换一个模型来比较。
+
+冒烟脚本查产出的方式向产品看齐：先把应用生成出来，再用**产品里审查员的那套代码**在无头浏览器里真实跑一遍；没通过就像产品里那样让工程师修，最多两轮。所以它报告的「通过」就是用户最后拿到的结果。只查语法是不够的：脚本开头剩一行文件名，语法上没错，一运行就报错。
+
+每次的产出写在 `.smoke/` 目录里，`artifacts.json` 还留着模型每一段的原始输出和每次请求的结束情况，查问题的时候逐个翻。
 
 上线前先跑一次 `npm run smoke -- --probe`：向主模型和备用模型各发一句很短的话，确认都调得通。备用模型平时用不上，要到主模型额度用完时才顶上去。
+
+## 真实模型下跑得怎么样
+
+模型是阿里云百炼上的 `qwen4-35b-a3b`，下面的数字都是实际跑出来的。输入 token 是按字符估的，输出 token 是模型报告的真实用量。
+
+| 场景 | 次数 | 一次就通过审查 | 平均耗时 | 平均输出 |
+|---|---|---|---|---|
+| 冒烟：五个示例需求各生成一次 | 5 | 4 | 26 秒 | 3300 tokens |
+| 冒烟：同一个需求重复三遍 | 3 | 3 | 20 秒 | 2500 tokens |
+| 在产品里新建（记账仪表盘） | 1 | 是 | 28 秒 | 3341 tokens |
+| 在产品里追加修改（换主色、改标题） | 1 | 是 | 12 秒 | 1532 tokens |
+| 在产品里提问 | 1 | 不涉及 | 1 秒 | 104 tokens |
+
+一次新建是 6 次请求：领队、产品经理、设计师各一次，工程师写三个文件各一次，一般不需要续写。追加修改时领队判断只改哪几个文件，上面那次改了两个。
+
+样本不大，只能说明「大致是这个量级」。没通过的那一次是模型只回了七个字符（文件名本身），别的一句没写；原因没有查到确定答案，后来重跑三次也没有复现。
+
+接上真实模型之后改掉的东西，比在假模型上写出来的还多，都记在 [docs/dev-log.md](docs/dev-log.md) 里。其中两个值得知道：
+
+- 这个模型几乎每次都用代码围栏把输出包起来，提示词里说了不要也没用，所以每一段输出都要清洗。麻烦的是它有时把文件名粘在围栏前面，开头的反引号会开一个合不上的模板字符串。
+- 只查语法不够。「脚本第一行剩一个文件名」语法上完全没错，静态检查全过，一运行就是 `main is not defined`。审查员把应用真实跑一遍，就是为了抓住这类问题。
 
 ## 它是怎么工作的
 
@@ -77,6 +110,7 @@ npm run dev:mock                # 用本地的假模型，不连外网、不花�
 - **只依赖「流式文本」这一项模型能力。** 需求卡、设计板是让模型输出一个 JSON，代码的输出就是文件内容本身，不用任何厂商的工具调用或补丁格式。换模型只需要改环境变量。
 - **审查员用代码而不是模型。** 让模型给自己写的代码打分，既花额度又不稳定；「能不能跑」这几项都能用代码判死。
 - **生成的应用跑在严格隔离的沙箱里。** 不能联网、不能加载外部资源，只能操作自己页面里的东西。
+- **模型不听话的地方，用确定的代码兜住。** 输出不合规就带着原因再要一次；代码围栏、粘在开头的文件名，每写完一段就清掉；连接没等到结束标记就断了，不算写完，带着已有的内容续写。这些都是对着真实模型的输出一条一条补上的。
 
 更细的设计见 [docs/design.md](docs/design.md)，怎么做出来的见 [docs/dev-log.md](docs/dev-log.md)。
 
@@ -98,15 +132,33 @@ docs/           设计文档和开发日志
 
 - 项目只存在当前设备的浏览器里（IndexedDB），换设备或清掉站点数据就没了。
 - 生成的应用是三个文件的原生网页，单个文件不超过 120 行；不能用框架、不能联网、不能自己存数据。
-- 审查员只判断「能不能跑」，判断不了「好不好用、好不好看」。
+- 审查员只判断「能不能跑」，判断不了「好不好用、好不好看」。需求里说好有的功能，做出来可能名不副实，审查员查不出来。
+- 生成质量取决于模型。`qwen4-35b-a3b` 偶尔会写出有逻辑错误的脚本（比如把下标写死，超出了数组的长度），这类问题要等审查员在真实运行时撞上才会触发修复。
 - 站点靠模型的免费额度运行，额度用完会提示，等额度恢复后再试。
 - 内置的示例项目来自一次固定的运行；换模型之后可以重新跑一次、重新导出（见下）。
 
 ## 更新内置示例
 
-示例数据在 `src/lib/sample.json`，是产品里一次真实运行的导出，不是手写的。
+示例数据在 `src/lib/sample.json`，是产品里一次真实运行的导出，不是手写的。现在这一份是 `qwen4-35b-a3b` 做出来的记账仪表盘，换模型之后可以重新导出。
 
 1. 在页面里用一句话生成一个应用，确认审查通过。
-2. 从浏览器的 IndexedDB 里取出这个项目（库名 `keyval-store`，键是 `sprout:project:<项目 id>`），把三个文件存进一个目录。
-3. 照着上一次的元信息，整理出简报、需求卡、设计板、每一步的用时和审查结果，存成 JSON。字段见 `scripts/make-sample.ts` 开头的说明。
-4. 运行 `node --experimental-strip-types scripts/make-sample.ts <文件目录> <元信息.json>`，再跑一遍 `npm test`。
+2. 把浏览器里这个站点的数据导出成一个 JSON。在开发者工具的控制台里执行下面这段，会下载一个 `sprout-projects.json`（库是 `keyval-store`，里面有全部项目）：
+
+   ```js
+   (async () => {
+     const db = await new Promise((ok, no) => { const r = indexedDB.open('keyval-store'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+     const store = db.transaction('keyval').objectStore('keyval');
+     const [keys, values] = await Promise.all([store.getAllKeys(), store.getAll()].map((r) => new Promise((ok) => { r.onsuccess = () => ok(r.result); })));
+     const url = URL.createObjectURL(new Blob([JSON.stringify(Object.fromEntries(keys.map((key, i) => [key, values[i]])))], { type: 'application/json' }));
+     Object.assign(document.createElement('a'), { href: url, download: 'sprout-projects.json' }).click();
+   })();
+   ```
+
+3. 从里面整理出三个文件和一份元信息（默认取最近更新的那个项目），再写进 `sample.json`：
+
+   ```bash
+   node --experimental-strip-types scripts/export-sample.ts sprout-projects.json .smoke/sample
+   node --experimental-strip-types scripts/make-sample.ts .smoke/sample .smoke/sample/meta.json
+   ```
+
+4. 跑一遍 `npm test`。

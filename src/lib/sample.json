@@ -1,59 +1,60 @@
 {
-  "prompt": "做一个番茄钟：25 分钟专注计时，可以开始、暂停、重置，并显示今天完成了几个番茄。",
-  "title": "番茄钟",
-  "outputTokens": 1952,
-  "createdBeforeMs": 531,
-  "lastEndMs": 10143,
-  "versionAfterMs": 10156,
+  "prompt": "做一个记账仪表盘：用示例数据展示本月的收入和支出，按分类显示占比，可以切换月份看趋势。",
+  "title": "记账仪表盘",
+  "outputTokens": 3341,
+  "createdBeforeMs": 1,
+  "lastEndMs": 28421,
+  "versionAfterMs": 28421,
   "steps": [
     {
       "stage": "lead",
       "label": "理解需求",
-      "status": "done",
       "target": null,
       "start": 0,
-      "end": 214,
+      "end": 998,
       "artifact": {
         "lead": {
-          "brief": "给想专注的人做一个番茄钟：25 分钟一轮倒计时，可以开始、暂停、重置，并记下今天完成了几个。",
           "intent": "create",
+          "title": "记账仪表盘",
+          "brief": "为个人用户构建一个记账仪表盘，使用示例数据展示本月收入与支出，按分类显示占比饼图，并支持切换月份查看趋势变化。核心是图表可视化与月份切换交互。",
           "steps": [
             "pm",
             "design",
             "engineer"
           ],
-          "title": "番茄钟"
+          "files": [],
+          "answer": ""
         }
       }
     },
     {
       "stage": "pm",
       "label": "写需求卡",
-      "status": "done",
       "target": null,
-      "start": 226,
-      "end": 567,
+      "start": 1011,
+      "end": 3110,
       "artifact": {
         "prd": {
-          "audience": "想用番茄工作法专注的人",
-          "entities": [
-            "剩余秒数",
-            "当前模式",
-            "已完成个数"
-          ],
+          "name": "记账仪表盘",
+          "oneLiner": "用图表可视化展示个人月度收支与分类占比",
+          "audience": "希望直观了解个人财务状况的个人用户",
           "features": [
-            "25 分钟专注倒计时，可以开始、暂停、重置",
-            "专注和休息两种模式，一轮结束自动切换",
-            "记录今天完成的番茄数和累计专注时长",
-            "大号数字显示剩余时间，一眼看清"
+            "本月收入与支出汇总卡片，数字醒目展示",
+            "按分类显示支出占比饼图，含金额与百分比标签",
+            "月份切换器，支持前后翻页查看历史月份数据",
+            "月度趋势折线图，展示近几个月收支变化走势",
+            "使用内置示例数据驱动，无需用户手动录入"
           ],
-          "name": "番茄钟",
-          "oneLiner": "一轮 25 分钟，把专注变成可以数得清的小块",
           "views": [
-            "模式切换",
-            "倒计时",
-            "控制按钮",
-            "今日统计"
+            "顶部汇总区：当月总收入、总支出、结余数字卡片",
+            "分类占比区：支出分类饼图及图例列表",
+            "趋势区：多月收支折线图",
+            "月份导航栏：左右箭头切换当前查看月份"
+          ],
+          "entities": [
+            "交易记录（日期、金额、类型、分类）",
+            "分类（名称、图标、颜色）",
+            "月份（年月标识、收入合计、支出合计）"
           ]
         }
       }
@@ -61,42 +62,47 @@
     {
       "stage": "design",
       "label": "出设计板",
-      "status": "done",
       "target": null,
-      "start": 588,
-      "end": 1032,
+      "start": 3128,
+      "end": 5254,
       "artifact": {
         "design": {
-          "components": [
-            "模式切换",
-            "倒计时数字",
-            "主按钮",
-            "次按钮",
-            "统计卡片"
-          ],
-          "fontStack": "系统无衬线字体；倒计时用细字重大号数字，说明文字用常规字重",
-          "mood": "温暖、克制，像一张安静的桌面",
+          "mood": "清爽理财感，数据清晰易读",
           "palette": [
             {
-              "hex": "#e2574c",
-              "name": "primary",
-              "usage": "主按钮、进行中的强调"
+              "name": "sage",
+              "hex": "#4A9E8E",
+              "usage": "收入数字、正向指标及主按钮"
             },
             {
-              "hex": "#1f2933",
-              "name": "ink",
-              "usage": "标题和数字"
+              "name": "coral",
+              "hex": "#E86C5A",
+              "usage": "支出数字、负向指标及警示标签"
             },
             {
-              "hex": "#7b8794",
-              "name": "muted",
-              "usage": "说明文字"
+              "name": "linen",
+              "hex": "#F7F4EF",
+              "usage": "页面背景色，营造温暖纸质感"
             },
             {
-              "hex": "#f6f7f9",
-              "name": "bg",
-              "usage": "页面背景"
+              "name": "slate",
+              "hex": "#2D3142",
+              "usage": "标题文字与重要数字"
+            },
+            {
+              "name": "amber",
+              "hex": "#F0B441",
+              "usage": "结余高亮、图表辅助色"
             }
+          ],
+          "fontStack": "系统栈 -apple-system, PingFang SC, Helvetica Neue；标题用 600 半粗，正文用 400 常规",
+          "components": [
+            "收支汇总卡片组",
+            "月份导航栏",
+            "分类占比饼图",
+            "饼图图例列表",
+            "月度趋势折线图",
+            "结余高亮徽章"
           ]
         }
       }
@@ -104,41 +110,36 @@
     {
       "stage": "engineer",
       "label": "编写 index.html",
-      "status": "done",
       "target": "index.html",
-      "start": 1053,
-      "end": 2303,
+      "start": 5275,
+      "end": 9079,
       "artifact": null
     },
     {
       "stage": "engineer",
       "label": "编写 style.css",
-      "status": "done",
       "target": "style.css",
-      "start": 2310,
-      "end": 5705,
+      "start": 9087,
+      "end": 15384,
       "artifact": null
     },
     {
       "stage": "engineer",
       "label": "编写 main.js",
-      "status": "done",
       "target": "main.js",
-      "start": 5716,
-      "end": 8275,
+      "start": 15395,
+      "end": 26843,
       "artifact": null
     },
     {
       "stage": "qa",
       "label": "运行应用，逐项检查",
-      "status": "done",
       "target": null,
-      "start": 8282,
-      "end": 10143,
+      "start": 26854,
+      "end": 28409,
       "artifact": {
         "qa": {
           "passed": true,
-          "interactive": 5,
           "checks": [
             {
               "id": "syntax",
@@ -156,7 +157,7 @@
               "id": "styled",
               "label": "样式基本齐全",
               "passed": true,
-              "detail": "16 个样式类都有对应规则"
+              "detail": "22 个样式类基本都有对应规则"
             },
             {
               "id": "load",
@@ -168,27 +169,28 @@
               "id": "content",
               "label": "页面有内容",
               "passed": true,
-              "detail": "页面上有 60 个字符的文字",
+              "detail": "页面上有 175 个字符的文字",
               "file": "index.html"
             },
             {
               "id": "interactive",
               "label": "界面可以交互",
               "passed": true,
-              "detail": "找到 5 个可交互元素",
+              "detail": "找到 2 个可交互元素",
               "files": [
                 "index.html",
                 "main.js"
               ]
             }
-          ]
+          ],
+          "interactive": 2
         }
       }
     }
   ],
   "files": {
-    "index.html": "<main class=\"app\">\n  <header class=\"app-header\">\n    <h1>番茄钟</h1>\n    <p class=\"subtitle\">专注 25 分钟，休息 5 分钟</p>\n  </header>\n  <section class=\"timer-card\">\n    <div class=\"mode-switch\">\n      <button id=\"mode-focus\" class=\"mode active\" type=\"button\">专注</button>\n      <button id=\"mode-break\" class=\"mode\" type=\"button\">休息</button>\n    </div>\n    <div id=\"timer\" class=\"timer\" role=\"timer\">25:00</div>\n    <div class=\"controls\">\n      <button id=\"start\" class=\"btn primary\" type=\"button\">开始</button>\n      <button id=\"pause\" class=\"btn\" type=\"button\">暂停</button>\n      <button id=\"reset\" class=\"btn ghost\" type=\"button\">重置</button>\n    </div>\n  </section>\n  <section class=\"stats\">\n    <div class=\"stat\">\n      <span id=\"count\" class=\"stat-value\">0</span>\n      <span class=\"stat-label\">今天完成</span>\n    </div>\n    <div class=\"stat\">\n      <span id=\"total\" class=\"stat-value\">0 分钟</span>\n      <span class=\"stat-label\">专注时长</span>\n    </div>\n  </section>\n</main>",
-    "style.css": ":root {\n  --bg: #f6f7f9;\n  --card: #ffffff;\n  --ink: #1f2933;\n  --muted: #7b8794;\n  --line: #e4e7eb;\n  --primary: #e2574c;\n  --primary-soft: #fdecea;\n  --radius: 16px;\n  --shadow: 0 10px 30px rgba(31, 41, 51, 0.08);\n}\n\n* {\n  box-sizing: border-box;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  font-family: system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif;\n  color: var(--ink);\n  background: var(--bg);\n}\n\n.app {\n  width: min(420px, 100% - 32px);\n  padding: 24px 0;\n}\n\n.app-header {\n  text-align: center;\n  margin-bottom: 20px;\n}\n\n.app-header h1 {\n  margin: 0 0 4px;\n  font-size: 28px;\n  letter-spacing: -0.02em;\n}\n\n.subtitle {\n  margin: 0;\n  font-size: 14px;\n  color: var(--muted);\n}\n\n.timer-card {\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  padding: 24px;\n  text-align: center;\n}\n\n.mode-switch {\n  display: inline-flex;\n  gap: 4px;\n  padding: 4px;\n  border-radius: 999px;\n  background: var(--bg);\n}\n\n.mode {\n  border: 0;\n  border-radius: 999px;\n  padding: 6px 16px;\n  font-size: 13px;\n  color: var(--muted);\n  background: transparent;\n  cursor: pointer;\n  transition: background 0.2s, color 0.2s;\n}\n\n.mode.active {\n  background: var(--card);\n  color: var(--ink);\n  box-shadow: 0 1px 3px rgba(31, 41, 51, 0.12);\n}\n\n.timer {\n  margin: 24px 0;\n  font-size: 72px;\n  font-weight: 200;\n  font-variant-numeric: tabular-nums;\n  line-height: 1;\n}\n\n.controls {\n  display: flex;\n  justify-content: center;\n  gap: 10px;\n}\n\n.btn {\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  padding: 10px 18px;\n  font-size: 14px;\n  color: var(--ink);\n  background: var(--card);\n  cursor: pointer;\n  transition: transform 0.15s, background 0.2s, box-shadow 0.2s;\n}\n\n.btn:hover {\n  transform: translateY(-1px);\n  box-shadow: 0 4px 12px rgba(31, 41, 51, 0.1);\n}\n\n.btn.primary {\n  border-color: var(--primary);\n  background: var(--primary);\n  color: #fff;\n}\n\n.btn.primary:hover {\n  background: #cf4b41;\n}\n\n.btn.ghost {\n  border-color: transparent;\n  background: transparent;\n  color: var(--muted);\n}\n\n.stats {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 12px;\n  margin-top: 16px;\n}\n\n.stat {\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  padding: 14px 16px;\n  border-radius: 12px;\n  background: var(--primary-soft);\n}\n\n.stat-value {\n  font-size: 22px;\n  font-weight: 600;\n}\n\n.stat-label {\n  font-size: 12px;\n  color: var(--muted);\n}\n\n@media (max-width: 600px) {\n  .timer {\n    font-size: 56px;\n  }\n}",
-    "main.js": "(function () {\n  var FOCUS = 25 * 60;\n  var BREAK = 5 * 60;\n  var remaining = FOCUS;\n  var mode = 'focus';\n  var ticking = false;\n  var handle = null;\n  var done = 0;\n\n  var el = {\n    timer: document.getElementById('timer'),\n    start: document.getElementById('start'),\n    pause: document.getElementById('pause'),\n    reset: document.getElementById('reset'),\n    focus: document.getElementById('mode-focus'),\n    brk: document.getElementById('mode-break'),\n    count: document.getElementById('count'),\n    total: document.getElementById('total')\n  };\n\n  function render() {\n    var minutes = Math.floor(remaining / 60);\n    var seconds = remaining % 60;\n    el.timer.textContent = minutes + ':' + String(seconds).padStart(2, '0');\n    el.focus.classList.toggle('active', mode === 'focus');\n    el.brk.classList.toggle('active', mode === 'break');\n  }\n\n  function stop() {\n    ticking = false;\n    clearInterval(handle);\n  }\n\n  function tick() {\n    remaining -= 1;\n    if (remaining <= 0) {\n      stop();\n      if (mode === 'focus') {\n        done += 1;\n        el.count.textContent = done;\n        el.total.textContent = done * 25 + ' 分钟';\n      }\n      mode = mode === 'focus' ? 'break' : 'focus';\n      remaining = mode === 'focus' ? FOCUS : BREAK;\n    }\n    render();\n  }\n\n  function start() {\n    if (ticking) return;\n    ticking = true;\n    handle = setInterval(tick, 1000);\n  }\n\n  el.start.addEventListener('click', start);\n  el.pause.addEventListener('click', stop);\n  el.reset.addEventListener('click', function () {\n    stop();\n    remaining = mode === 'focus' ? FOCUS : BREAK;\n    render();\n  });\n  el.focus.addEventListener('click', function () {\n    mode = 'focus';\n    remaining = FOCUS;\n    stop();\n    render();\n  });\n  el.brk.addEventListener('click', function () {\n    mode = 'break';\n    remaining = BREAK;\n    stop();\n    render();\n  });\n\n  render();\n})();"
+    "index.html": "<main class=\"dashboard\">\n  <header class=\"dashboard-header\">\n    <h1>记账仪表盘</h1>\n    <nav class=\"month-nav\" aria-label=\"月份切换\">\n      <button id=\"prev-month\" class=\"nav-btn\" aria-label=\"上一月\">&#8249;</button>\n      <span id=\"current-month\" class=\"month-label\"></span>\n      <button id=\"next-month\" class=\"nav-btn\" aria-label=\"下一月\">&#8250;</button>\n    </nav>\n  </header>\n\n  <section class=\"summary-cards\" aria-label=\"收支汇总\">\n    <div class=\"card card-income\">\n      <span class=\"card-icon\">📈</span>\n      <p class=\"card-title\">总收入</p>\n      <p id=\"total-income\" class=\"card-value income-color\">¥0.00</p>\n    </div>\n    <div class=\"card card-expense\">\n      <span class=\"card-icon\">📉</span>\n      <p class=\"card-title\">总支出</p>\n      <p id=\"total-expense\" class=\"card-value expense-color\">¥0.00</p>\n    </div>\n    <div class=\"card card-balance\">\n      <span class=\"card-icon\">💰</span>\n      <p class=\"card-title\">结余</p>\n      <p id=\"total-balance\" class=\"card-value balance-color\">¥0.00</p>\n    </div>\n  </section>\n\n  <section class=\"pie-section\" aria-label=\"分类占比\">\n    <h2>支出分类占比</h2>\n    <div class=\"pie-wrapper\">\n      <canvas id=\"pie-chart\" width=\"260\" height=\"260\"></canvas>\n      <ul id=\"pie-legend\" class=\"legend-list\"></ul>\n    </div>\n    <p id=\"pie-empty\" class=\"empty-state hidden\">本月暂无支出记录</p>\n  </section>\n\n  <section class=\"trend-section\" aria-label=\"月度趋势\">\n    <h2>近半年收支趋势</h2>\n    <canvas id=\"trend-chart\" width=\"700\" height=\"300\"></canvas>\n  </section>\n</main>",
+    "style.css": ":root {\n  --sage: #4A9E8E;\n  --coral: #E86C5A;\n  --linen: #F7F4EF;\n  --slate: #2D3142;\n  --amber: #F0B441;\n  --radius: 12px;\n  --gap: 20px;\n  --font: -apple-system, \"PingFang SC\", \"Helvetica Neue\", sans-serif;\n}\n\n* { margin: 0; padding: 0; box-sizing: border-box; }\n\nbody { background: var(--linen); font-family: var(--font); color: var(--slate); }\n\n.dashboard { max-width: 1080px; margin: 0 auto; padding: 32px var(--gap); }\n\n.dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }\n.dashboard-header h1 { font-size: 1.5rem; font-weight: 600; }\n\n.month-nav { display: flex; align-items: center; gap: 10px; }\n.nav-btn { width: 36px; height: 36px; border: none; border-radius: 50%; background: #fff; font-size: 1.2rem; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.08); transition: background .2s, transform .15s; }\n.nav-btn:hover { background: var(--sage); color: #fff; transform: scale(1.1); }\n.month-label { font-weight: 600; font-size: 1.05rem; min-width: 100px; text-align: center; }\n\n.summary-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin-bottom: 32px; }\n.card { background: #fff; border-radius: var(--radius); padding: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.05); transition: transform .2s; }\n.card:hover { transform: translateY(-3px); }\n.card-icon { font-size: 1.6rem; }\n.card-title { font-size: .85rem; color: #888; margin: 6px 0 4px; }\n.card-value { font-size: 1.4rem; font-weight: 600; }\n.income-color { color: var(--sage); }\n.expense-color { color: var(--coral); }\n.balance-color { color: var(--amber); }\n\n.pie-section, .trend-section { background: #fff; border-radius: var(--radius); padding: 24px; margin-bottom: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }\n.pie-section h2, .trend-section h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; }\n.pie-wrapper { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; justify-content: center; }\n.legend-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }\n.legend-list li { display: flex; align-items: center; gap: 8px; font-size: .9rem; }\n.legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }\n.empty-state { text-align: center; color: #aaa; padding: 20px 0; }\n.hidden { display: none; }\n#trend-chart { width: 100%; height: auto; }\n\n@media (max-width: 600px) {\n  .summary-cards { grid-template-columns: 1fr; }\n  .pie-wrapper { flex-direction: column; }\n  .dashboard-header { flex-direction: column; align-items: flex-start; }\n}",
+    "main.js": "const $ = id => document.getElementById(id);\nconst prevBtn = $('prev-month'), nextBtn = $('next-month'), monthLabel = $('current-month');\nconst totalIncome = $('total-income'), totalExpense = $('total-expense'), totalBalance = $('total-balance');\nconst pieCanvas = $('pie-chart'), legendList = $('pie-legend'), pieEmpty = $('pie-empty');\nconst trendCanvas = $('trend-chart');\nconst cats = [\n  { name: '餐饮', icon: '🍜', color: '#E86C5A' }, { name: '交通', icon: '🚌', color: '#4A9E8E' },\n  { name: '购物', icon: '🛒', color: '#F0B441' }, { name: '住房', icon: '🏠', color: '#7C6BC4' },\n  { name: '娱乐', icon: '🎮', color: '#E8A0BF' }\n];\nconst months = [];\nfor (let m = 0; m < 6; m++) {\n  const d = new Date(); d.setMonth(d.getMonth() - m);\n  const y = d.getFullYear(), mo = d.getMonth() + 1, key = `${y}-${String(mo).padStart(2,'0')}`;\n  const expenses = cats.map((c,i) => ({ ...c, amount: Math.round((800+Math.random()*3200)*(1+m*0.05+i*0.1)) }));\n  months.push({ key, label: `${y}年${mo}月`, income: Math.round(8000+Math.random()*6000), expenses });\n}\nmonths.reverse();\nlet cur = months.length - 1;\nfunction fmt(n) { return `¥${n.toLocaleString('zh-CN',{minimumFractionDigits:2})}`; }\nfunction updateSummary() {\n  const m = months[cur], exp = m.expenses.reduce((s,e) => s+e.amount, 0);\n  monthLabel.textContent = m.label;\n  totalIncome.textContent = fmt(m.income);\n  totalExpense.textContent = fmt(exp);\n  totalBalance.textContent = fmt(m.income - exp);\n}\nfunction drawPie() {\n  const ctx = pieCanvas.getContext('2d'), m = months[cur], data = m.expenses.filter(e=>e.amount>0);\n  const total = data.reduce((s,e)=>s+e.amount,0), cx=130, cy=130, r=100;\n  ctx.clearRect(0,0,260,260); legendList.innerHTML='';\n  if (!total) { pieEmpty.classList.remove('hidden'); return; }\n  pieEmpty.classList.add('hidden');\n  let start = -Math.PI/2;\n  data.forEach(e => {\n    const angle = (e.amount/total)*Math.PI*2;\n    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,start,start+angle); ctx.closePath();\n    ctx.fillStyle=e.color; ctx.fill();\n    const mid=start+angle/2, pct=Math.round(e.amount/total*100);\n    ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';\n    ctx.fillText(`${pct}%`,cx+Math.cos(mid)*r*.6,cy+Math.sin(mid)*r*.6+4);\n    start+=angle;\n    const li=document.createElement('li'); li.className='legend-item';\n    li.innerHTML=`<span class=\"legend-dot\" style=\"background:${e.color}\"></span>${e.icon} ${e.name} <strong>${fmt(e.amount)}</strong>`;\n    legendList.appendChild(li);\n  });\n}\nfunction drawTrend() {\n  const ctx=trendCanvas.getContext('2d'), W=trendCanvas.width, H=trendCanvas.height;\n  const pad={t:30,b:40,l:60,r:20}, cw=W-pad.l-pad.r, ch=H-pad.t-pad.b;\n  ctx.clearRect(0,0,W,H);\n  const allVals=months.flatMap(m=>[m.income,...m.expenses.map(e=>e.amount)]);\n  const maxV=Math.max(...allVals)*1.2||1, n=months.length;\n  ctx.strokeStyle='#e0ddd8'; ctx.lineWidth=1;\n  for(let i=0;i<=4;i++){const y=pad.t+ch*(i/4);ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();\n    ctx.fillStyle='#999';ctx.font='11px sans-serif';ctx.textAlign='right';ctx.fillText(Math.round(maxV*(1-i/4)),pad.l-8,y+4);}\n  function plotLine(vals,color){\n    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2.5;\n    vals.forEach((v,i)=>{const x=pad.l+(cw/(n-1))*i,y=pad.t+ch*(1-v/maxV);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});\n    ctx.stroke();\n    vals.forEach((v,i)=>{const x=pad.l+(cw/(n-1))*i,y=pad.t+ch*(1-v/maxV);\n      ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();});\n  }\n  plotLine(months.map(m=>m.income),'#4A9E8E');\n  plotLine(months.map(m=>m.expenses.reduce((s,e)=>s+e.amount,0)),'#E86C5A');\n  ctx.fillStyle='#666';ctx.font='12px sans-serif';ctx.textAlign='center';\n  months.forEach((m,i)=>ctx.fillText(m.label.replace(/\\d{2,4}年/,''),pad.l+(cw/(n-1))*i,H-pad.b+20));\n}\nfunction render(){updateSummary();drawPie();drawTrend();}\nprevBtn.addEventListener('click',()=>{if(cur>0){cur--;render();}});\nnextBtn.addEventListener('click',()=>{if(cur<months.length-1){cur++;render();}});\nrender();"
   }
 }
