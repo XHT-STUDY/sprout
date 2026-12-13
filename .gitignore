@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .edgeone/
+# 部署命令把 dist 打包时，会在仓库根目录留下这个压缩包
+/*.zip
 
 # 密钥只放在本地，不进仓库
 .env

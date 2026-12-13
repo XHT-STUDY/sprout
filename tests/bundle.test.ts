@@ -34,7 +34,11 @@ async function loadFunction(name: 'health' | 'run' | 'stream-test'): Promise<Clo
   // 打好的包不落盘，直接当成一个模块引入。末尾带上序号，否则内容相同的包会被当成同一个模块
   const code = `${output.outputFiles[0].text}\n// 第 ${++loads} 份`;
   const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
-  return (await import(url)).default as CloudFunction;
+  const loaded = (await import(url)) as { default: CloudFunction; onRequest?: CloudFunction };
+  // 平台靠导出的名字认入口函数（onRequest）。打包之后这个名字必须还在，否则线上没有这个接口的路由：
+  // 2026-12-13 在平台上实测过，只导出 default 的那一版，/api/health 返回的是首页
+  expect(loaded.onRequest).toBe(loaded.default);
+  return loaded.default;
 }
 
 /** 把响应里的 SSE 拆成 [事件名, 数据] */
