@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parseJson } from '../src/lib/json.ts';
+import { describeIssues, parseJson } from '../src/lib/json.ts';
 import {
   bridgeMessageSchema,
+  designSchema,
   EXAMPLE_PROMPTS,
   leadPlanSchema,
   messageForError,
@@ -90,5 +91,26 @@ describe('给用户看的错误提示', () => {
   it('认识的错误码有人话，不认识的有兜底', () => {
     expect(messageForError('quota_exhausted')).toContain('额度');
     expect(messageForError('never-seen')).toContain('请求失败');
+  });
+});
+
+describe('告诉模型上一次哪里不合格', () => {
+  const palette = ['primary', 'ink', 'bg'].map((name) => ({ name, hex: '#112233', usage: '主色' }));
+
+  it('数组里好几项犯同一个错时合并成一条，后面的不会因为条数多而没被说到', () => {
+    const checked = designSchema.safeParse({
+      mood: '风'.repeat(100),
+      palette,
+      fontStack: 'f'.repeat(200),
+      components: Array.from({ length: 6 }, () => '组件'.repeat(40)),
+    });
+    expect(describeIssues(checked.error!)).toBe(
+      'mood：Too big: expected string to have <=80 characters；fontStack：Too big: expected string to have <=160 characters；components[]（6 项）：Too big: expected string to have <=60 characters',
+    );
+  });
+
+  it('嵌在对象数组里的字段，路径里也只留一个方括号', () => {
+    const checked = designSchema.safeParse({ mood: '暖', palette: [{ name: 'a', hex: 'red', usage: 'b' }, palette[1], palette[2]], fontStack: '系统字体', components: [] });
+    expect(describeIssues(checked.error!)).toContain('palette[]（1 项）.hex');
   });
 });

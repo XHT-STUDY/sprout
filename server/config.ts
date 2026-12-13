@@ -36,7 +36,8 @@ export function getConfig(env: Env): Config {
     apiKey: env.LLM_API_KEY?.trim() ?? '',
     baseUrl: (env.LLM_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, ''),
     model: env.LLM_MODEL || 'qwen4-35b-a3b',
-    backupModel: env.LLM_MODEL_BACKUP || 'glm-5.4',
+    // 备用模型要能接受「关闭思考」这个参数。glm-5.4 只允许开启思考，带着这个参数会被接口直接拒绝
+    backupModel: env.LLM_MODEL_BACKUP || 'qwen3.8-omni-flash',
     maxTokensPerRequest: positiveNumber(env.MAX_TOKENS_PER_REQUEST, 2500),
     runBudgetMs: positiveNumber(env.RUN_BUDGET_MS, 25000),
     extraBody: parseExtraBody(env.LLM_EXTRA_BODY),

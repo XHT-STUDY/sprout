@@ -68,7 +68,7 @@ describe('健康检查', () => {
     const response = await onRequest({ request: new Request('http://sprout.local/api/health'), env: ENV });
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     const body = await response.json();
-    expect(body).toEqual({ ok: true, model: 'online-model', backupModel: 'glm-5.4', configured: true });
+    expect(body).toEqual({ ok: true, model: 'online-model', backupModel: 'qwen3.8-omni-flash', configured: true });
     expect(JSON.stringify(body)).not.toContain('secret-key');
   });
 

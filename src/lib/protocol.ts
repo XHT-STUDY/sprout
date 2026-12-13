@@ -26,11 +26,12 @@ export const prdSchema = object({
 });
 export type Prd = z.infer<typeof prdSchema>;
 
+// 长度上限都比提示词里要求的宽一些：提示词负责让模型第一次就写对，这里只拦住离谱的
 export const designSchema = object({
   mood: string().max(80),
-  palette: array(object({ name: string().max(30), hex: string().regex(/^#[0-9a-fA-F]{6}$/), usage: string().max(60) })).min(3).max(6),
-  fontStack: string().max(120),
-  components: array(string().max(40)).max(8),
+  palette: array(object({ name: string().max(30), hex: string().regex(/^#[0-9a-fA-F]{6}$/), usage: string().max(80) })).min(3).max(6),
+  fontStack: string().max(160),
+  components: array(string().max(60)).max(8),
 });
 export type Design = z.infer<typeof designSchema>;
 

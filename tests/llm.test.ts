@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../server/config.ts';
 import { classifyError, estimateTokens, streamChat, type ChatMessage, type StreamChatResult } from '../server/llm.ts';
-import { sse, stalling } from './helpers/upstream.ts';
+import { rawSse, sse, stalling } from './helpers/upstream.ts';
 
 const config: Config = {
   apiKey: 'sk-test',
@@ -128,6 +128,39 @@ describe('等不下去的时候', () => {
     source?.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'late' } }] })}\n\n`));
     await vi.advanceTimersByTimeAsync(60);
     expect(outcome).toMatchObject({ finish: 'budget', text: 'late' });
+  });
+});
+
+describe('输出没有正常结束', () => {
+  const delta = (content: string) => ({ choices: [{ index: 0, delta: { content } }] });
+
+  it('连接说断就断、没等到结束标记：手上的内容只算一段，不冒充写完', async () => {
+    // 真实模型出现过：只发来 main.js 这七个字符，连接就断了
+    stubFetch(rawSse([delta('main.js')]));
+    const result = await streamChat(config, 'mock', { ...budget, messages });
+    expect(result).toMatchObject({ finish: 'budget', text: 'main.js', modelFinished: false });
+  });
+
+  it('只有结束信号、没有 finish_reason，也算说完了', async () => {
+    stubFetch(rawSse([delta('写完了'), '[DONE]']));
+    const result = await streamChat(config, 'mock', { ...budget, messages });
+    expect(result).toMatchObject({ finish: 'stop', text: '写完了', modelFinished: false });
+  });
+
+  it('一个字都没有、也没有结束标记：按接口出错处理', async () => {
+    stubFetch(rawSse([]));
+    await expect(streamChat(config, 'mock', { ...budget, messages })).rejects.toMatchObject({ kind: 'upstream' });
+  });
+
+  it('状态码是 200、错误夹在数据里：照样按错误抛出，不把前面的半截当成完整结果', async () => {
+    stubFetch(rawSse([delta('main.js'), { error: { code: 'data_inspection_failed', message: 'Output data may contain inappropriate content.' } }, '[DONE]']));
+    await expect(streamChat(config, 'mock', { ...budget, messages })).rejects.toMatchObject({ kind: 'upstream' });
+  });
+
+  it('正常的结束：如实记下模型说完了', async () => {
+    stubFetch(sse(['写完了']));
+    const result = await streamChat(config, 'mock', { ...budget, messages });
+    expect(result.modelFinished).toBe(true);
   });
 });
 

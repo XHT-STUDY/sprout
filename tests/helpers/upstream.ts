@@ -18,6 +18,18 @@ export function sse(content: string[], finishReason = 'stop'): Response {
   return new Response(stream, { status: 200 });
 }
 
+/** 自己拼数据帧的假响应，用来模拟不守规矩的接口：没说完就断开、错误夹在数据里 */
+export function rawSse(frames: unknown[]): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const frame of frames) controller.enqueue(encoder.encode(`data: ${typeof frame === 'string' ? frame : JSON.stringify(frame)}\n\n`));
+      controller.close();
+    },
+  });
+  return new Response(stream, { status: 200 });
+}
+
 /** 一个会卡住的流：先吐出一段，然后迟迟不给下一段。会响应中止信号，和真实的请求一样。 */
 export function stalling(first: string, delayMs: number): void {
   const encoder = new TextEncoder();

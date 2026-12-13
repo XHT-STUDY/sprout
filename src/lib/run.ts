@@ -5,9 +5,10 @@
  */
 import type { ZodType } from 'zod';
 import { RunApiError, streamRun, type RunResult } from './api.ts';
-import { parseJson } from './json.ts';
+import { describeIssues, parseJson } from './json.ts';
 import { runQa } from './qa.ts';
-import { cleanModelOutput, isComplete } from './runtime/assemble.ts';
+import { planRepair } from './repair.ts';
+import { appendSegment, cleanModelOutput, isComplete, stripFenceLines, stripSegmentOpening } from './runtime/assemble.ts';
 import {
   FILE_NAMES,
   designSchema,
@@ -28,8 +29,6 @@ import { useSprout } from './store/sprout.ts';
 const MAX_ROUNDS_PER_FILE = 8;
 /** 输出 JSON 的步骤最多要几次：第一次不合格就带着原因再要一次 */
 const JSON_ATTEMPTS = 2;
-/** 审查没通过时，最多让工程师修几轮 */
-const MAX_REPAIRS = 2;
 /** 流式输出时往界面刷新的间隔 */
 const FLUSH_INTERVAL_MS = 50;
 
@@ -304,10 +303,7 @@ async function requestJsonStep<T>(
     }
     const checked = options.schema.safeParse(parsed.value);
     if (!checked.success) {
-      issue = checked.error.issues
-        .slice(0, 2)
-        .map((item) => `${item.path.join('.') || '格式'}：${item.message}`)
-        .join('；');
+      issue = describeIssues(checked.error);
       continue;
     }
 
@@ -331,7 +327,7 @@ async function qaStep(projectId: string, run: RunRecord, index: number, signal: 
   if (!report.passed) scheduleRepair(projectId, run, report);
 }
 
-/** 审查没过：把发现的问题交给工程师修，修完再查一遍。 */
+/** 审查没过：按审查结果让工程师修，修完再查一遍。 */
 function scheduleRepair(projectId: string, run: RunRecord, report: QaReport): void {
   const store = useSprout.getState();
   const project = store.projects.find((item) => item.id === projectId);
@@ -340,29 +336,15 @@ function scheduleRepair(projectId: string, run: RunRecord, report: QaReport): vo
 
   // 算上这一次，已经几次没通过
   const failedRounds = current.steps.filter((step) => step.artifact?.qa && !step.artifact.qa.passed).length;
-  if (failedRounds > MAX_REPAIRS) return;
+  const repair = planRepair(report, failedRounds);
+  if (!repair) return;
 
-  const failed = report.checks.filter((check) => !check.passed);
-  // 每一项没过的检查都指出了问题多半在哪个文件，只让工程师改那几个；第二轮还没好就三个文件一起改
-  const suspects = new Set(failed.flatMap((check) => [...(check.files ?? []), ...(check.file ? [check.file] : [])]));
-  const named = FILE_NAMES.filter((name) => suspects.has(name));
-  const targets: FileName[] =
-    failedRounds >= MAX_REPAIRS ? [...FILE_NAMES] : named.length > 0 ? named : ['main.js'];
-  const note = [
-    `审查员把应用实际跑了一遍，发现 ${failed.length} 个问题：`,
-    ...failed.map((check) => `- ${check.label}：${check.detail}`),
-    failedRounds > 1 ? '上一轮修复后问题还在，请更彻底地排查，尤其是页面结构和脚本有没有对不上。' : '',
-    '请修复这些问题，只改动需要改的地方，其它部分保持原样。',
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  const repairs: StepState[] = targets.map((target) => ({
-    stage: 'engineer',
+  const repairs = repair.targets.map((target) => ({
+    stage: 'engineer' as const,
     label: `修复 ${target}`,
     target,
-    status: 'pending',
-    note,
+    status: 'pending' as const,
+    note: repair.note,
     repair: true,
   }));
   store.setRunSteps(projectId, run.id, [
@@ -381,9 +363,11 @@ async function writeStep(
   signal: AbortSignal,
 ): Promise<void> {
   const target = step.target as FileName;
-  let text = step.draft ?? '';
+  let text = stripFenceLines(stripSegmentOpening(step.draft ?? ''));
   let tokens = 0;
   let rounds = 0;
+  // 模型偶尔只回一个文件名、别的什么都没写：这样的一次不作数，从头再要一次（只重试一回）
+  let restarted = false;
 
   for (;;) {
     const project = currentProject(projectId);
@@ -400,6 +384,8 @@ async function writeStep(
 
     let lastFlush = 0;
     let result: RunResult;
+    // 这一段从哪里开始：写完后只清这一段的开头，前面的内容已经清过
+    const opening = text.length;
     try {
       result = await streamRun(
         {
@@ -436,9 +422,18 @@ async function writeStep(
 
     tokens += result.outputTokens;
     rounds += 1;
+    // 一段的开头偶尔会带代码围栏，或者把文件名粘在围栏前面：写完一段就清掉，下一段才不会照着它也写
+    text = appendSegment(text.slice(0, opening), text.slice(opening));
     useSprout.getState().patchStep(projectId, run.id, index, { draft: text });
     // budget：到了预算在行边界停下，带着已有内容续写
-    if (result.finish === 'stop' || rounds >= MAX_ROUNDS_PER_FILE) break;
+    if (result.finish === 'stop' || rounds >= MAX_ROUNDS_PER_FILE) {
+      if (!restarted && rounds < MAX_ROUNDS_PER_FILE && !cleanModelOutput(text, target)) {
+        restarted = true;
+        text = '';
+        continue;
+      }
+      break;
+    }
   }
 
   const cleaned = cleanModelOutput(text, target);

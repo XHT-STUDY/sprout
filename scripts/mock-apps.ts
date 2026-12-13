@@ -6,6 +6,7 @@
  * scripts/mock-llm.ts 把这些内容通过 OpenAI 兼容的流式接口发出去。
  */
 import type { ChatMessage } from '../server/llm.ts';
+import { CONTINUATION_MARK } from '../server/prompts.ts';
 import type { Design, FileName, Prd } from '../src/lib/protocol.ts';
 
 export interface MockApp {
@@ -1115,10 +1116,11 @@ function variants(app: MockApp, title: string, target: string): string[] {
   return [full, COMMENT[target] + full, REPAIR_COMMENT[target] + full];
 }
 
-/** 续写请求里带着已写内容的结尾：原样取出来，末尾的换行、缩进都保留 */
+/** 续写请求以已写内容的最后一截结尾，前面紧挨着一行标记：原样取出来，末尾的换行、缩进都保留 */
 function tailOf(prompt: string): string {
   const section = prompt.split('## 接着写')[1] ?? '';
-  return /```\n([\s\S]*)\n```/.exec(section)?.[1] ?? '';
+  const at = section.indexOf(CONTINUATION_MARK);
+  return at === -1 ? '' : section.slice(at + CONTINUATION_MARK.length + 1);
 }
 
 /**

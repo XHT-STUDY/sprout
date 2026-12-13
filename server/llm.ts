@@ -42,6 +42,8 @@ export interface StreamChatResult {
   text: string;
   /** stop：模型自然结束；budget：到了预算，在行边界停下；length：达到 max_tokens。 */
   finish: 'stop' | 'budget' | 'length';
+  /** 模型自己说「说完了」（带 finish_reason）。排查输出不完整的问题时用 */
+  modelFinished: boolean;
   outputTokens: number;
   model: string;
   firstTokenMs: number;
@@ -74,6 +76,8 @@ interface StreamChunk {
     finish_reason?: string | null;
   }[];
   usage?: { completion_tokens?: number };
+  /** 有些服务在流里报错：状态码是 200，错误放在数据块里 */
+  error?: unknown;
 }
 
 function isAbort(err: unknown): boolean {
@@ -126,6 +130,9 @@ export async function streamChat(
   let cutting = false;
   // 到预算时恰好停在一行末尾：先不断，看模型是就此收尾，还是接着往下写
   let heldAt = -1;
+  // 模型说完了（带 finish_reason），或者服务明确发了结束信号，这一次才算完整
+  let sawEnd = false;
+  let sawFinish = false;
 
   try {
     const response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -171,6 +178,7 @@ export async function streamChat(
         if (!trimmed.startsWith('data:')) continue;
         const payload = trimmed.slice(5).trim();
         if (payload === '[DONE]') {
+          sawEnd = true;
           done = true;
           break;
         }
@@ -179,6 +187,10 @@ export async function streamChat(
           chunk = JSON.parse(payload) as StreamChunk;
         } catch {
           continue;
+        }
+        if (chunk.error) {
+          const detail = JSON.stringify(chunk.error).slice(0, 600);
+          throw new LlmError(classifyError(0, detail), `模型接口在输出中途报错：${detail}`);
         }
         if (typeof chunk.usage?.completion_tokens === 'number') reportedTokens = chunk.usage.completion_tokens;
         const choice = chunk.choices?.[0];
@@ -215,7 +227,11 @@ export async function streamChat(
             break;
           }
         }
-        if (choice?.finish_reason) finish = choice.finish_reason === 'length' ? 'length' : 'stop';
+        if (choice?.finish_reason) {
+          sawEnd = true;
+          sawFinish = true;
+          finish = choice.finish_reason === 'length' ? 'length' : 'stop';
+        }
       }
       if (finish === 'budget') controller.abort();
     }
@@ -241,6 +257,13 @@ export async function streamChat(
     await reader?.cancel().catch(() => undefined);
   }
 
+  // 连接断了，没等到结束标记：手上的内容只是一段，不算写完，让调用方带着它续写
+  if (!sawEnd && !timedOut && finish !== 'budget') {
+    // 到预算时暂扣的那一段也不要，它可能停在半行
+    if (heldAt !== -1) text = text.slice(0, heldAt);
+    if (text) finish = 'budget';
+    else throw new LlmError('upstream', '模型接口的连接中断了，没有返回内容');
+  }
   if (!text && finish === 'budget') finish = 'stop';
   // 等到上限自己断开的：已经写出来的内容算一段，让前端带着它续写；一个字都没有就按超时处理
   if (timedOut) {
@@ -253,5 +276,5 @@ export async function streamChat(
   // 模型在那一行之后自然收尾了：把暂扣的内容补发出去
   if (heldAt !== -1 && finish !== 'budget') onDelta?.(text.slice(heldAt));
   // 模型在最后报告了真实用量就用它：显示给用户的数、冒烟报告里的额度消耗都该是实数，不是估算
-  return { text, finish, outputTokens: reportedTokens || outputTokens, model, firstTokenMs };
+  return { text, finish, modelFinished: sawFinish, outputTokens: reportedTokens || outputTokens, model, firstTokenMs };
 }
